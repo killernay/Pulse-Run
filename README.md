@@ -463,7 +463,8 @@ Each crate has its own README with details.
   [gconnect](https://github.com/danihrndzld/gconnect) (MIT License).
 - Garmin's sign-in API is private and can change without notice. Use the app for your own data.
 
-**Licence:** All rights reserved (no open-source licence yet).
+**Copyright © 2026 Chanon Ngernthongdee. All rights reserved** (no open-source licence yet).
+Third-party notices, including the python-garminconnect copyright, are in [`NOTICE`](NOTICE).
 
 Pulse Run is not affiliated with or endorsed by Garmin or Apple. Garmin and Garmin Connect are
 trademarks of Garmin Ltd. Apple, Apple Watch and Apple Health are trademarks of Apple Inc.

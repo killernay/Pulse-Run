@@ -1,4 +1,9 @@
 Pulse Run
+Copyright (c) 2026 Chanon Ngernthongdee. All rights reserved.
+
+-------------------------------------------------------------------------------
+Third-party notices
+-------------------------------------------------------------------------------
 
 The Garmin Connect authentication flow in crates/garmin is a Rust port of the
 behaviour of python-garminconnect (https://github.com/cyberjunky/python-garminconnect),

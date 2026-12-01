@@ -27,6 +27,8 @@
   "bundle": {
     "active": true,
     "targets": ["app", "dmg"],
+    "copyright": "Copyright © 2026 Chanon Ngernthongdee. All rights reserved.",
+    "publisher": "Chanon Ngernthongdee",
     "category": "HealthcareAndFitness",
     "shortDescription": "Garmin + Apple Health dashboard for HR-capped base training",
     "icon": [
