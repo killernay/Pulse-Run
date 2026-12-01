@@ -15,7 +15,6 @@ use std::sync::{Arc, Mutex};
 
 use chrono::{Local, Utc};
 use garmin::{Auth, Tokens};
-use pulse_core::plan::Plan;
 use store::Store;
 #[cfg(target_os = "macos")]
 use tauri::RunEvent;
@@ -71,6 +70,7 @@ fn main() {
             commands::import_apple_export,
             commands::import_labs,
             commands::lab_summary,
+            commands::efficiency_tag_set,
             ai_commands::ai_settings_get,
             ai_commands::ai_settings_set,
             ai_commands::ai_set_key,
@@ -81,6 +81,12 @@ fn main() {
             ai_commands::ai_ask,
             ai_commands::ai_propose_plan_change,
             ai_commands::ai_apply_proposal,
+            ai_commands::ai_set_custom_key,
+            ai_commands::ai_clear_custom_key,
+            ai_commands::ai_custom_models,
+            commands::screening_status,
+            commands::screening_submit,
+            commands::screening_record_clearance,
         ])
         .build(tauri::generate_context!())
         .expect("failed to build Pulse Run")
@@ -102,9 +108,8 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     }
 
     let store = Store::open(dir.join(DB_FILE))?;
-    if store.plan_range("0000-01-01", "9999-12-31")?.is_empty() {
-        Plan::af_base(Plan::af_base_start(Local::now().date_naive())).save(&store)?;
-    }
+    // New installs get the plan once a submitted Screening allows one.
+    pulse_core::screening::seed_plan_if_allowed(&store, Local::now().date_naive())?;
     let status = sync_task::initial_status(&store)?;
     let client = Tokens::load(&tokens_path)
         .ok()

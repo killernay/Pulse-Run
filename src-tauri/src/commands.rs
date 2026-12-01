@@ -6,7 +6,7 @@ use std::path::Path;
 use chrono::{Local, NaiveDate, Utc};
 use garmin::LoginOutcome;
 use pulse_core::doctor::{PROFILE_KEY, Profile};
-use pulse_core::plan::{ALERT_HIGH, EASY_HR, Plan};
+use pulse_core::plan::{ALERT_HIGH, EASY_HR};
 use serde::Serialize;
 use serde_json::{Value, json};
 use store::{NewSyncLog, Store};
@@ -314,21 +314,35 @@ pub async fn recovery(
 
 // ------------------------------------------------------------------ plan
 
+/// The stored plan as trained today (no strides unless the Screening allows them).
 #[tauri::command(rename_all = "snake_case")]
 pub async fn plan_get(state: State<'_, AppState>) -> CmdResult<Value> {
     blocking(state.inner(), |s| {
-        let plan = Plan::load(s)?;
+        let plan = pulse_core::screening::training_plan(s, today())?;
         Ok(json!({ "days": plan.day_views(), "workouts": plan.workouts }))
     })
     .await
 }
 
-/// Uploads the plan's workouts and puts them on the Garmin calendar.
+/// Uploads the plan's workouts and puts them on the Garmin calendar. Refused while the
+/// latest Screening forbids training.
 #[tauri::command(rename_all = "snake_case")]
 pub async fn plan_push_garmin(
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> CmdResult<sync::PushCounts> {
+    let allowed = blocking(state.inner(), |s| {
+        Ok(pulse_core::screening::status(s, today())?
+            .decision
+            .push_allowed)
+    })
+    .await?;
+    if !allowed {
+        return Err(CmdError::new(
+            "screening_blocks",
+            "the latest screening asks to see a doctor before training",
+        ));
+    }
     let client = state.client().await.ok_or_else(CmdError::not_connected)?;
     let counts = sync::push_plan(&client, &state.store).await?;
     sync_task::data_changed(&app, "plan");
@@ -397,4 +411,73 @@ pub async fn lab_summary(
     state: State<'_, AppState>,
 ) -> CmdResult<Option<pulse_core::labs::LabSummary>> {
     blocking(state.inner(), |s| Ok(pulse_core::labs::lab_summary(s)?)).await
+}
+
+/// Sets (`strength: true/false`) or clears (`null`) the manual "strength the same day" tag
+/// of one run in the pace-at-reference-HR card.
+#[tauri::command(rename_all = "snake_case")]
+pub async fn efficiency_tag_set(
+    state: State<'_, AppState>,
+    activity_id: String,
+    strength: Option<bool>,
+) -> CmdResult<()> {
+    blocking(state.inner(), move |s| {
+        Ok(pulse_core::exercise::set_strength_override(
+            s,
+            &activity_id,
+            strength,
+        )?)
+    })
+    .await
+}
+
+// ------------------------------------------------------------------ screening
+
+#[tauri::command(rename_all = "snake_case")]
+pub async fn screening_status(
+    state: State<'_, AppState>,
+) -> CmdResult<pulse_core::screening::Status> {
+    blocking(state.inner(), |s| {
+        Ok(pulse_core::screening::status(s, today())?)
+    })
+    .await
+}
+
+/// Records submitted Screening answers (`new_symptom` when reached through "report a new
+/// symptom"); creates the plan when this is the first Screening that allows one.
+#[tauri::command(rename_all = "snake_case")]
+pub async fn screening_submit(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    answers: pulse_core::screening::Answers,
+    new_symptom: Option<bool>,
+) -> CmdResult<pulse_core::screening::Updated> {
+    let updated = blocking(state.inner(), move |s| {
+        Ok(pulse_core::screening::submit(
+            s,
+            &answers,
+            today(),
+            new_symptom.unwrap_or(false),
+        )?)
+    })
+    .await?;
+    sync_task::data_changed(&app, "screening");
+    Ok(updated)
+}
+
+/// Records a doctor's Clearance dated `day` (`YYYY-MM-DD`, not in the future).
+#[tauri::command(rename_all = "snake_case")]
+pub async fn screening_record_clearance(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    day: String,
+) -> CmdResult<pulse_core::screening::Updated> {
+    let day = NaiveDate::parse_from_str(&day, "%Y-%m-%d")
+        .map_err(|e| CmdError::invalid(format!("clearance date {day:?}: {e}")))?;
+    let updated = blocking(state.inner(), move |s| {
+        Ok(pulse_core::screening::record_clearance(s, day, today())?)
+    })
+    .await?;
+    sync_task::data_changed(&app, "screening");
+    Ok(updated)
 }

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { AlertTriangle, Bot, SendHorizontal, ShieldAlert, X } from 'lucide-react';
 import { api, errorText, type AiAnswer, type AiChatMessage, type AiDayDiff, type AiProposalOutcome } from '../../api';
 import { Markdown } from './Markdown';
@@ -41,7 +41,7 @@ function AnswerBubble({ a }: { a: AiAnswer }) {
         </div>
       )}
       <Markdown text={a.answer_markdown} />
-      <p className="ai-meta">{fmtMeta(a.model, a.cost_usd)}</p>
+      <p className="ai-meta">{fmtMeta(a.model, a.cost_usd, a.tokens)}</p>
     </div>
   );
 }
@@ -49,7 +49,14 @@ function AnswerBubble({ a }: { a: AiAnswer }) {
 /** The "ask the coach" drawer: chat, quick prompts and plan-change proposals. */
 export function CoachPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t } = useTranslation();
-  const [mode, setMode] = useState<Mode>('ask');
+  const [chosenMode, setMode] = useState<Mode>('ask');
+  const settings = useQuery({ queryKey: ['aiSettings'], queryFn: api.aiSettingsGet }).data;
+  // A custom endpoint may ask for plan changes only after its connection test passed.
+  const proposeBlocked =
+    settings?.provider === 'custom' && settings.proposals_supported !== true
+      ? settings.proposals_supported === false ? t('ai.panel.proposeOff') : t('ai.panel.proposeUntested')
+      : null;
+  const mode: Mode = proposeBlocked ? 'ask' : chosenMode;
   const [text, setText] = useState('');
   const [items, setItems] = useState<Item[]>([]);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -67,7 +74,7 @@ export function CoachPanel({ open, onClose }: { open: boolean; onClose: () => vo
     mutationFn: (q: string) => api.aiProposePlanChange(q),
     onSuccess: (outcome) =>
       outcome.refusal
-        ? push({ kind: 'answer', answer: { answer_markdown: outcome.refusal, refused: true, emergency: outcome.emergency, model: null, cost_usd: null } })
+        ? push({ kind: 'answer', answer: { answer_markdown: outcome.refusal, refused: true, emergency: outcome.emergency, model: null, cost_usd: null, tokens: null } })
         : push({ kind: 'proposal', outcome, state: 'pending' }),
     onError: fail,
   });
@@ -110,11 +117,21 @@ export function CoachPanel({ open, onClose }: { open: boolean; onClose: () => vo
         </header>
         <div className="segmented ai-modes" role="radiogroup" aria-label={t('ai.panel.title')}>
           {(['ask', 'propose'] as const).map((m) => (
-            <button key={m} type="button" role="radio" aria-checked={mode === m} className="preset-btn" onClick={() => setMode(m)}>
+            <button
+              key={m}
+              type="button"
+              role="radio"
+              aria-checked={mode === m}
+              className="preset-btn"
+              disabled={m === 'propose' && !!proposeBlocked}
+              aria-describedby={m === 'propose' && proposeBlocked ? 'ai-propose-blocked' : undefined}
+              onClick={() => setMode(m)}
+            >
               {m === 'ask' ? t('ai.panel.modeAsk') : t('ai.panel.modePropose')}
             </button>
           ))}
         </div>
+        {proposeBlocked && <p id="ai-propose-blocked" className="field-help">{proposeBlocked}</p>}
         <div className="ai-thread" aria-live="polite">
           {mode === 'propose' && <p className="field-help">{t('ai.panel.proposeIntro')}</p>}
           {items.map((it, i) => {

@@ -305,6 +305,17 @@ async fn push_plan_uploads_schedules_and_unschedules() {
     let store = Mutex::new(Store::open_in_memory().unwrap());
     let plan = Plan::af_base(plan_start());
     plan.save(&store.lock().unwrap()).unwrap();
+    // A healthy Screening: strides stay in the pushed plan.
+    pulse_core::screening::submit(
+        &store.lock().unwrap(),
+        &pulse_core::screening::Answers {
+            active: true,
+            ..Default::default()
+        },
+        chrono::Local::now().date_naive(),
+        false,
+    )
+    .unwrap();
     let keys: std::collections::BTreeSet<&str> = plan
         .days
         .iter()

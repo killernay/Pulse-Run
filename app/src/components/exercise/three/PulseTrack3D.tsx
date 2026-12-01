@@ -3,18 +3,21 @@ import { Pause, Play } from 'lucide-react';
 import * as THREE from 'three';
 import type { ThemeName } from '../../../theme/tokens';
 import { useTranslation } from 'react-i18next';
-import { fmtDayMonth, fmtPace, fmtPaceUnit, unit } from '../../../i18n/format';
+import { fmtDayMonth, fmtPaceUnit } from '../../../i18n/format';
 import {
   Palette, Pose, Rig, Stage,
   addLights, applyPose, computePose, createPose, createRig, createRigKit, createRigMaterials, createStage,
   deriveGait, disposeObject, fadeTexture, frac, Gait, hrStatusColor, paintRig, prefersReducedMotion, readPalette,
 } from './runnerRig';
 
-export interface EfficiencyPoint { date: string; activity_id: string; pace_sec_per_km: number; avg_hr: number }
+/** One run's estimated pace at the reference HR. */
+export interface TrackLane { date: string; activity_id: string; pace_sec_per_km: number }
 
 export interface PulseTrack3DProps {
-  points: EfficiencyPoint[];
-  /** Easy-HR cap (bpm). */
+  lanes: TrackLane[];
+  /** Reference HR (bpm): every heart beats at it. */
+  refHr: number;
+  /** Easy-HR cap (bpm), for the heart colour. */
   cap: number;
   theme: ThemeName;
   /** Called once when WebGL is unavailable so the parent can fall back to its 2D chart. */
@@ -32,18 +35,15 @@ const TRACK_X1 = 5.6;
 const LABEL_X = -6.2;
 const FINISH_HOLD = 1.2;
 
-interface Lane { point: EfficiencyPoint; speed: number; eff: number }
+interface Lane { point: TrackLane; speed: number }
 
-/** HR per km/h: avg_hr ÷ speed. Lower = the same speed costs fewer heartbeats. */
-const hrPerKmh = (p: EfficiencyPoint) => p.avg_hr / (3600 / p.pace_sec_per_km);
-
-function buildLanes(points: EfficiencyPoint[]): Lane[] {
+function buildLanes(points: TrackLane[]): Lane[] {
   return [...points]
-    .filter((p) => p.pace_sec_per_km > 0 && p.avg_hr > 0)
+    .filter((p) => p.pace_sec_per_km > 0)
     .sort((a, b) => a.date.localeCompare(b.date))
     .slice(-MAX_LANES)
     .reverse() // lane 0 = newest, nearest the camera
-    .map((point) => ({ point, speed: 1000 / point.pace_sec_per_km, eff: hrPerKmh(point) }));
+    .map((point) => ({ point, speed: 1000 / point.pace_sec_per_km }));
 }
 
 function heartGeometry(): THREE.ExtrudeGeometry {
@@ -65,7 +65,7 @@ function heartGeometry(): THREE.ExtrudeGeometry {
 interface LaneObj { rig: Rig; heart: THREE.Mesh; heartMat: THREE.MeshStandardMaterial; gait: Gait; pose: Pose; z: number; ws: number; hr: number }
 
 interface Controller {
-  setLanes(lanes: Lane[], cap: number, p: Palette): void;
+  setLanes(lanes: Lane[], cap: number, refHr: number, p: Palette): void;
   setColors(p: Palette): void;
   setPlaying(on: boolean): void;
   dispose(): void;
@@ -175,7 +175,7 @@ function createController(host: HTMLElement, onLabels: (pos: { x: number; y: num
       o.rig.root.position.x = START_X + o.ws * run;
       computePose(o.gait, lap * cycle + run, o.pose);
       applyPose(o.rig, o.pose);
-      // Heart beats in real time at the run's average HR: "lub" then a smaller "dub".
+      // Heart beats in real time at the reference HR: "lub" then a smaller "dub".
       const ph = frac((t * o.hr) / 60);
       const amp = Math.exp(-ph * 12) + (ph > 0.16 ? 0.5 * Math.exp(-(ph - 0.16) * 12) : 0);
       o.heart.position.set(o.rig.root.position.x, 1.12, o.z);
@@ -184,7 +184,7 @@ function createController(host: HTMLElement, onLabels: (pos: { x: number; y: num
   }
 
   return {
-    setLanes(lanes, capBpm, p) {
+    setLanes(lanes, capBpm, refHr, p) {
       clearLanes();
       cap = capBpm;
       const n = lanes.length;
@@ -200,7 +200,7 @@ function createController(host: HTMLElement, onLabels: (pos: { x: number; y: num
         lanesGroup.add(rig.root, heart);
         // Gait in rig-local metres: belt speed = the run's real speed, so feet stay planted while the root moves.
         const gait = deriveGait({ cadence: CADENCE, strideCm: (lane.speed / (CADENCE / 60)) * 100, gctMs: 260, voCm: 7, balanceLeft: 50 });
-        return { rig, heart, heartMat, gait, pose: createPose(), z, ws: lane.speed * RIG_SCALE, hr: lane.point.avg_hr };
+        return { rig, heart, heartMat, gait, pose: createPose(), z, ws: lane.speed * RIG_SCALE, hr: refHr };
       });
       const fastest = Math.max(0.1, ...objs.map((o) => o.ws));
       raceDur = (FINISH_X - START_X) / fastest;
@@ -235,7 +235,7 @@ function createController(host: HTMLElement, onLabels: (pos: { x: number; y: num
   };
 }
 
-export default function PulseTrack3D({ points, cap, theme, onUnavailable }: PulseTrack3DProps) {
+export default function PulseTrack3D({ lanes: points, refHr, cap, theme, onUnavailable }: PulseTrack3DProps) {
   const { t } = useTranslation();
   const hostRef = useRef<HTMLDivElement>(null);
   const ctrlRef = useRef<Controller | null>(null);
@@ -246,7 +246,6 @@ export default function PulseTrack3D({ points, cap, theme, onUnavailable }: Puls
   const [labels, setLabels] = useState<{ pos: { x: number; y: number }[]; width: number }>({ pos: [], width: 0 });
 
   const lanes = buildLanes(points);
-  const oldest = lanes[lanes.length - 1];
 
   useEffect(() => {
     const ctrl = createController(hostRef.current!, (pos, width) => setLabels({ pos, width }));
@@ -268,10 +267,10 @@ export default function PulseTrack3D({ points, cap, theme, onUnavailable }: Puls
     return () => cancelAnimationFrame(id);
   }, [theme]);
 
-  const laneKey = JSON.stringify(lanes.map((l) => [l.point.activity_id, l.point.pace_sec_per_km, l.point.avg_hr]));
+  const laneKey = JSON.stringify(lanes.map((l) => [l.point.activity_id, l.point.pace_sec_per_km]));
   useEffect(() => {
-    ctrlRef.current?.setLanes(lanes, cap, palette);
-  }, [laneKey, cap]);
+    ctrlRef.current?.setLanes(lanes, cap, refHr, palette);
+  }, [laneKey, cap, refHr]);
   useEffect(() => { ctrlRef.current?.setColors(palette); }, [palette]);
   useEffect(() => { ctrlRef.current?.setPlaying(playing); }, [playing]);
 
@@ -279,13 +278,6 @@ export default function PulseTrack3D({ points, cap, theme, onUnavailable }: Puls
     return <p className="r3d-nogl">{t('form.track.noGL')}</p>;
   }
 
-  const trend = (l: Lane) => {
-    if (l === oldest) return { text: t('form.track.trend.base'), color: palette.neutral, label: t('form.track.trend.baseLabel') };
-    const d = l.eff - oldest.eff;
-    if (d < -0.05) return { text: `↓ ${Math.abs(d).toFixed(1)}`, color: palette.good, label: t('form.track.trend.better', { d: Math.abs(d).toFixed(1) }) };
-    if (d > 0.05) return { text: `↑ ${d.toFixed(1)}`, color: palette.bad, label: t('form.track.trend.worse', { d: d.toFixed(1) }) };
-    return { text: t('form.track.trend.same'), color: palette.neutral, label: t('form.track.trend.sameLabel') };
-  };
   const showOverlay = labels.width >= 560 && labels.pos.length === lanes.length;
 
   return (
@@ -295,12 +287,12 @@ export default function PulseTrack3D({ points, cap, theme, onUnavailable }: Puls
           ref={hostRef}
           className="r3d-canvas"
           role="img"
-          aria-label={t('form.track.aria', { n: lanes.length })}
+          aria-label={t('form.track.aria', { n: lanes.length, hr: refHr })}
         />
         {showOverlay && lanes.map((l, i) => (
           <span key={l.point.activity_id} className="r3d-lane-label" style={{ left: Math.max(6, labels.pos[i].x), top: labels.pos[i].y }} aria-hidden>
-            <i style={{ background: hrStatusColor(palette, l.point.avg_hr, cap) }} />
-            {fmtDayMonth(l.point.date)} · {fmtPaceUnit(l.point.pace_sec_per_km)} · HR {Math.round(l.point.avg_hr)}
+            <i style={{ background: i === 0 ? palette.brand : palette.neutral }} />
+            {fmtDayMonth(l.point.date)} · {fmtPaceUnit(l.point.pace_sec_per_km)}
           </span>
         ))}
       </div>
@@ -316,42 +308,9 @@ export default function PulseTrack3D({ points, cap, theme, onUnavailable }: Puls
           {t(playing ? 'form.anim.pause' : 'form.anim.play')}
         </button>
         <p className="r3d-caption">
-          <b>{t('form.track.captionBold')}</b> · {t('form.track.caption', { cap, warn: cap + 5 })}
+          <b>{t('form.track.captionBold')}</b> · {t('form.track.caption', { hr: refHr })}
         </p>
       </div>
-
-      <table className="ex-table r3d-lanes">
-        <caption className="r3d-sr">{t('form.track.tableCaption')}</caption>
-        <thead>
-          <tr>
-            <th className="l">{t('form.track.col.date')}</th>
-            <th>pace {unit('perKm')}</th>
-            <th>HR</th>
-            <th title={t('form.track.col.effTitle')}>{t('form.track.col.eff')}</th>
-            <th>{t('form.track.col.vsOldest')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {lanes.map((l) => {
-            const tr = trend(l);
-            return (
-              <tr key={l.point.activity_id}>
-                <td className="l">{fmtDayMonth(l.point.date)}</td>
-                <td>{fmtPace(l.point.pace_sec_per_km)}</td>
-                <td>
-                  <span className="ex-zval">
-                    <span className="ex-zdot" style={{ background: hrStatusColor(palette, l.point.avg_hr, cap) }} aria-hidden />
-                    {Math.round(l.point.avg_hr)}
-                  </span>
-                </td>
-                <td>{l.eff.toFixed(1)}</td>
-                <td style={{ color: tr.color }} aria-label={tr.label}>{tr.text}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-      <p className="r3d-note">{t('form.track.note')}</p>
     </div>
   );
 }

@@ -3,7 +3,10 @@ use rusqlite::{Connection, OptionalExtension, params};
 use crate::{Error, Result};
 
 /// Ordered embedded migrations. Append only; never edit an applied one.
-const MIGRATIONS: &[(i64, &str)] = &[(1, include_str!("../migrations/0001_init.sql"))];
+const MIGRATIONS: &[(i64, &str)] = &[
+    (1, include_str!("../migrations/0001_init.sql")),
+    (2, include_str!("../migrations/0002_screening.sql")),
+];
 
 pub(crate) fn run(conn: &mut Connection) -> Result<()> {
     conn.execute_batch(

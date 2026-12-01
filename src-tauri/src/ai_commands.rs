@@ -1,17 +1,20 @@
-//! Optional AI coach commands (OpenRouter). The app works fully without them: every AI
-//! command rejects with `ai_not_configured` (no key) or `ai_no_consent` until the user has
-//! stored a key and accepted the consent screen in Settings.
+//! Optional AI coach commands (OpenRouter or a custom OpenAI-compatible endpoint). The app
+//! works fully without them: every AI command rejects with `ai_not_configured` (no key, or
+//! no custom URL/model) or `ai_no_consent` until the user has set up the chosen provider and
+//! accepted the consent screen in Settings.
 //!
 //! Safety numbers stay in code: answers only explain, proposals are validated by
 //! [`ai::proposal`] before the user can confirm them and again before saving, and applying
 //! a proposal never pushes to Garmin (the UI offers `plan_push_garmin`).
 
-use ai::client::{ChatRequest, KeyInfo, Message};
+use std::path::PathBuf;
+
+use ai::client::{ChatRequest, KeyInfo, Message, TokenUsage};
 use ai::coach::{self, Answer, ProposalOutcome, WeeklyReview};
 use ai::models::{DEFAULT_MODEL, ModelInfo, from_zdr_endpoints};
 use ai::proposal::DayDiff;
 use ai::settings::{self, AiSettings, ModelsCache};
-use ai::{Lang, OpenRouter, context, keyfile};
+use ai::{AiClient, Lang, Provider, context, keyfile};
 use chrono::Utc;
 use pulse_core::plan::Plan;
 use serde::Serialize;
@@ -26,18 +29,32 @@ use crate::sync_task;
 /// Output cap of the settings-page connection test.
 const TEST_MAX_TOKENS: u32 = 16;
 const MODEL_ID_MAX: usize = 120;
+/// Longest custom API key accepted.
+const CUSTOM_KEY_MAX: usize = 500;
 
 #[derive(Debug, Serialize)]
 pub struct AiSettingsView {
-    /// An OpenRouter key is stored.
+    /// The active provider has everything it needs: its key (and, for a custom endpoint,
+    /// a URL and a model).
     configured: bool,
+    provider: Provider,
+    /// OpenRouter model.
     model: String,
+    custom_base_url: String,
+    custom_model: String,
+    /// Result of the last custom connection test (`null` = not tested since URL/model
+    /// changed); "ask for a plan change" needs `true` on a custom endpoint.
+    proposals_supported: Option<bool>,
+    /// An OpenRouter key is stored.
+    openrouter_key: bool,
+    /// A custom endpoint key is stored.
+    custom_key: bool,
     share_conditions: bool,
     consent: bool,
 }
 
-/// The cached key (read once per session, on first use). The first read moves a key left in
-/// the Keychain by older versions into the key file.
+/// The cached OpenRouter key (read once per session, on first use). The first read moves a
+/// key left in the Keychain by older versions into the key file.
 async fn stored_key(state: &AppState) -> CmdResult<Option<String>> {
     if let Some(k) = state.ai_key().clone() {
         return Ok(k);
@@ -50,17 +67,58 @@ async fn stored_key(state: &AppState) -> CmdResult<Option<String>> {
     Ok(k)
 }
 
-async fn client(state: &AppState) -> CmdResult<OpenRouter> {
+/// `custom_ai_key`, next to the OpenRouter key file.
+fn custom_key_path(state: &AppState) -> PathBuf {
+    state.ai_key_path.with_file_name(keyfile::CUSTOM_KEY_FILE)
+}
+
+async fn custom_key(state: &AppState) -> CmdResult<Option<String>> {
+    let path = custom_key_path(state);
+    Ok(
+        tauri::async_runtime::spawn_blocking(move || keyfile::load(&path))
+            .await
+            .map_err(CmdError::internal)??,
+    )
+}
+
+async fn openrouter_client(state: &AppState) -> CmdResult<AiClient> {
     let key = stored_key(state)
         .await?
         .ok_or_else(|| CmdError::new("ai_not_configured", "no OpenRouter key stored"))?;
-    Ok(OpenRouter::new(state.ai_http.clone(), key))
+    Ok(AiClient::openrouter(state.ai_http.clone(), key))
+}
+
+/// A client for the custom endpoint (needs its URL and key, not its model).
+async fn custom_client(state: &AppState, s: &AiSettings) -> CmdResult<AiClient> {
+    if s.custom_base_url.is_empty() {
+        return Err(CmdError::new("ai_not_configured", "no custom AI URL set"));
+    }
+    let key = custom_key(state)
+        .await?
+        .ok_or_else(|| CmdError::new("ai_not_configured", "no custom AI key stored"))?;
+    Ok(AiClient::custom(
+        state.ai_http.clone(),
+        &s.custom_base_url,
+        key,
+    ))
+}
+
+/// The active provider's client.
+async fn client(state: &AppState, s: &AiSettings) -> CmdResult<AiClient> {
+    match s.provider {
+        Provider::OpenRouter => openrouter_client(state).await,
+        Provider::Custom if s.custom_model.is_empty() => Err(CmdError::new(
+            "ai_not_configured",
+            "no custom AI model set",
+        )),
+        Provider::Custom => custom_client(state, s).await,
+    }
 }
 
 /// Settings and UI language, for any AI call that sends data.
-async fn ready(state: &AppState) -> CmdResult<(OpenRouter, AiSettings, Lang)> {
+async fn ready(state: &AppState) -> CmdResult<(AiClient, AiSettings, Lang)> {
     let (s, lang) = blocking(state, |st| Ok((AiSettings::load(st)?, Lang::load(st)))).await?;
-    let client = client(state).await?;
+    let client = client(state, &s).await?;
     if !s.consent {
         return Err(CmdError::new("ai_no_consent", "AI coach consent not given"));
     }
@@ -69,9 +127,20 @@ async fn ready(state: &AppState) -> CmdResult<(OpenRouter, AiSettings, Lang)> {
 
 async fn view(state: &AppState) -> CmdResult<AiSettingsView> {
     let s = blocking(state, |st| Ok(AiSettings::load(st)?)).await?;
+    let openrouter_key = stored_key(state).await?.is_some();
+    let custom_key = custom_key(state).await?.is_some();
     Ok(AiSettingsView {
-        configured: stored_key(state).await?.is_some(),
+        configured: match s.provider {
+            Provider::OpenRouter => openrouter_key,
+            Provider::Custom => custom_key && s.custom_ready(),
+        },
+        provider: s.provider,
         model: s.model,
+        custom_base_url: s.custom_base_url,
+        custom_model: s.custom_model,
+        proposals_supported: s.proposals_supported,
+        openrouter_key,
+        custom_key,
         share_conditions: s.share_conditions,
         consent: s.consent,
     })
@@ -90,10 +159,15 @@ fn valid_model_id(m: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '/' | '-' | '_' | '.' | ':'))
 }
 
+/// Saves the user's choices. A new custom URL or model clears the proposal test result;
+/// a new destination host clears consent (see [`AiSettings::edited`]).
 #[tauri::command(rename_all = "snake_case")]
 pub async fn ai_settings_set(
     state: State<'_, AppState>,
+    provider: Provider,
     model: String,
+    custom_base_url: String,
+    custom_model: String,
     share_conditions: bool,
     consent: bool,
 ) -> CmdResult<AiSettingsView> {
@@ -102,12 +176,16 @@ pub async fn ai_settings_set(
         return Err(CmdError::invalid(format!("model id: {model:?}")));
     }
     blocking(state.inner(), move |st| {
-        Ok(AiSettings {
+        let next = AiSettings::load(st)?.edited(AiSettings {
+            provider,
             model,
+            custom_base_url,
+            custom_model,
+            proposals_supported: None,
             share_conditions,
             consent,
-        }
-        .save(st)?)
+        })?;
+        Ok(next.save(st)?)
     })
     .await?;
     view(state.inner()).await
@@ -122,7 +200,7 @@ pub async fn ai_set_key(state: State<'_, AppState>, key: String) -> CmdResult<Ke
             "that does not look like an OpenRouter API key",
         ));
     }
-    let info = OpenRouter::new(state.ai_http.clone(), key.clone())
+    let info = AiClient::openrouter(state.ai_http.clone(), key.clone())
         .key_info()
         .await?;
     let saved = key.clone();
@@ -134,7 +212,7 @@ pub async fn ai_set_key(state: State<'_, AppState>, key: String) -> CmdResult<Ke
     Ok(info)
 }
 
-/// Deletes the key file and drops the cached weekly review.
+/// Deletes the OpenRouter key file and drops the cached weekly review.
 #[tauri::command(rename_all = "snake_case")]
 pub async fn ai_clear_key(state: State<'_, AppState>) -> CmdResult<Value> {
     let path = state.ai_key_path.clone();
@@ -148,17 +226,63 @@ pub async fn ai_clear_key(state: State<'_, AppState>) -> CmdResult<Value> {
 
 #[derive(Debug, Serialize)]
 pub struct TestResult {
-    key: KeyInfo,
+    /// OpenRouter key details (`None` for a custom endpoint).
+    key: Option<KeyInfo>,
     model: String,
     cost_usd: Option<f64>,
+    /// Token counts of the test (custom endpoint only).
+    tokens: Option<TokenUsage>,
+    /// Custom endpoint: the test's plan proposal passed validation (`None` for OpenRouter).
+    proposals_supported: Option<bool>,
 }
 
-/// Settings "test" button: validates the key and sends one tiny ZDR request (no health
-/// data) to the selected model.
+/// Stores a custom connection test result, unless the URL or model changed meanwhile.
+async fn record_proposal_test(
+    state: &AppState,
+    base: String,
+    model: String,
+    supported: bool,
+) -> CmdResult<()> {
+    blocking(state, move |st| {
+        let mut s = AiSettings::load(st)?;
+        if s.record_proposal_test(&base, &model, supported) {
+            s.save(st)?;
+        }
+        Ok(())
+    })
+    .await
+}
+
+/// Settings "test" button. OpenRouter: validates the key and sends one tiny ZDR request
+/// (no health data) to the selected model. Custom endpoint: one plan-proposal request with
+/// made-up data; whether its answer passes validation decides if "ask for a plan change"
+/// is available (stored as `proposals_supported`).
 #[tauri::command(rename_all = "snake_case")]
 pub async fn ai_test(state: State<'_, AppState>) -> CmdResult<TestResult> {
-    let client = client(state.inner()).await?;
     let s = blocking(state.inner(), |st| Ok(AiSettings::load(st)?)).await?;
+    let client = client(state.inner(), &s).await?;
+    if s.provider == Provider::Custom {
+        let base = s.custom_base_url.clone();
+        let model = s.custom_model.clone();
+        return match coach::test_proposals(&client, &model).await {
+            Ok(t) => {
+                record_proposal_test(state.inner(), base, model, t.supported).await?;
+                Ok(TestResult {
+                    key: None,
+                    model: t.model,
+                    cost_usd: None,
+                    tokens: t.tokens,
+                    proposals_supported: Some(t.supported),
+                })
+            }
+            // The endpoint answered but refused the request (e.g. both JSON modes).
+            Err(e @ (ai::Error::Api { .. } | ai::Error::NoEndpoint(_))) => {
+                record_proposal_test(state.inner(), base, model, false).await?;
+                Err(e.into())
+            }
+            Err(e) => Err(e.into()),
+        };
+    }
     let key = client.key_info().await?;
     let out = client
         .chat(&ChatRequest {
@@ -169,9 +293,11 @@ pub async fn ai_test(state: State<'_, AppState>) -> CmdResult<TestResult> {
         })
         .await?;
     Ok(TestResult {
-        key,
+        key: Some(key),
         model: out.model,
         cost_usd: out.cost_usd,
+        tokens: None,
+        proposals_supported: None,
     })
 }
 
@@ -193,7 +319,8 @@ fn model_list(c: ModelsCache, stale: bool) -> ModelList {
     }
 }
 
-/// ZDR-compatible chat models (cached 24 h). The list is public, so no key is needed.
+/// ZDR-compatible OpenRouter chat models (cached 24 h). The list is public, so no key is
+/// needed.
 #[tauri::command(rename_all = "snake_case")]
 pub async fn ai_models(state: State<'_, AppState>, force: Option<bool>) -> CmdResult<ModelList> {
     let cached = blocking(state.inner(), |st| Ok(ModelsCache::load(st))).await?;
@@ -219,9 +346,9 @@ pub async fn ai_models(state: State<'_, AppState>, force: Option<bool>) -> CmdRe
     }
 }
 
-/// This week's review; cached per day (same model, sharing and language) unless `force`.
-/// With `cached_only` it answers today's cached review or `null` and never calls the model,
-/// so the Today page can show an existing review at no cost.
+/// This week's review; cached per day (same provider, model, sharing and language) unless
+/// `force`. With `cached_only` it answers today's cached review or `null` and never calls
+/// the model, so the Today page can show an existing review at no cost.
 #[tauri::command(rename_all = "snake_case")]
 pub async fn ai_weekly_review(
     state: State<'_, AppState>,
@@ -250,7 +377,7 @@ pub async fn ai_weekly_review(
         return Ok(cached);
     }
     let ctx = ctx.ok_or_else(|| CmdError::internal("missing context"))?;
-    let review = coach::weekly_review(&client, &s.model, &ctx, lang).await?;
+    let review = coach::weekly_review(&client, s.active_model(), &ctx, lang).await?;
     let saved = review.clone();
     blocking(state.inner(), move |st| {
         Ok(settings::store_review(st, day, &s, lang, &saved)?)
@@ -278,7 +405,7 @@ pub async fn ai_ask(
     let ctx = blocking(state.inner(), move |st| Ok(context::build(st, day, share)?)).await?;
     Ok(coach::ask(
         &client,
-        &s.model,
+        s.active_model(),
         &ctx,
         &question,
         &history.unwrap_or_default(),
@@ -293,6 +420,12 @@ pub async fn ai_propose_plan_change(
     request_text: String,
 ) -> CmdResult<ProposalOutcome> {
     let (client, s, ui_lang) = ready(state.inner()).await?;
+    if !s.proposals_enabled() {
+        return Err(CmdError::new(
+            "ai_proposals_unsupported",
+            "this AI endpoint did not pass the plan-proposal test",
+        ));
+    }
     let lang = Lang::of_text(&request_text, ui_lang);
     let day = today();
     let share = s.share_conditions;
@@ -300,7 +433,16 @@ pub async fn ai_propose_plan_change(
         Ok((context::build(st, day, share)?, Plan::load(st)?))
     })
     .await?;
-    Ok(coach::propose(&client, &s.model, &ctx, &plan, day, &request_text, lang).await?)
+    Ok(coach::propose(
+        &client,
+        s.active_model(),
+        &ctx,
+        &plan,
+        day,
+        &request_text,
+        lang,
+    )
+    .await?)
 }
 
 /// Re-validates and saves a confirmed proposal; answers the per-day diff. Does not push to
@@ -317,4 +459,42 @@ pub async fn ai_apply_proposal(
     .await?;
     sync_task::data_changed(&app, "plan");
     Ok(diff)
+}
+
+/// Checks the custom endpoint key's shape and stores it in `custom_ai_key` (mode 0600).
+/// It is checked against the endpoint by the connection test.
+#[tauri::command(rename_all = "snake_case")]
+pub async fn ai_set_custom_key(
+    state: State<'_, AppState>,
+    key: String,
+) -> CmdResult<AiSettingsView> {
+    let key = key.trim().to_owned();
+    if key.is_empty() || key.len() > CUSTOM_KEY_MAX || !key.chars().all(|c| c.is_ascii_graphic())
+    {
+        return Err(CmdError::invalid("that does not look like an API key"));
+    }
+    let path = custom_key_path(state.inner());
+    tauri::async_runtime::spawn_blocking(move || keyfile::save(&path, &key))
+        .await
+        .map_err(CmdError::internal)??;
+    view(state.inner()).await
+}
+
+/// Deletes the custom endpoint key file and drops the cached weekly review.
+#[tauri::command(rename_all = "snake_case")]
+pub async fn ai_clear_custom_key(state: State<'_, AppState>) -> CmdResult<AiSettingsView> {
+    let path = custom_key_path(state.inner());
+    tauri::async_runtime::spawn_blocking(move || keyfile::delete(&path))
+        .await
+        .map_err(CmdError::internal)??;
+    blocking(state.inner(), |st| Ok(settings::clear_caches(st)?)).await?;
+    view(state.inner()).await
+}
+
+/// The custom endpoint's model ids (`GET {base}/models`), for the model picker. When this
+/// fails the UI lets the user type a model id.
+#[tauri::command(rename_all = "snake_case")]
+pub async fn ai_custom_models(state: State<'_, AppState>) -> CmdResult<Vec<String>> {
+    let s = blocking(state.inner(), |st| Ok(AiSettings::load(st)?)).await?;
+    Ok(custom_client(state.inner(), &s).await?.model_ids().await?)
 }

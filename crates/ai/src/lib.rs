@@ -1,18 +1,20 @@
-//! Optional AI coach for Pulse Run, served through OpenRouter.
+//! Optional AI coach for Pulse Run, served through OpenRouter or a user-chosen
+//! OpenAI-compatible endpoint ("custom" provider).
 //!
 //! Deterministic code owns every safety number (HR caps, AF rules, readiness gating, plan
 //! values). The model only explains, summarizes, answers wellness questions and *proposes*
 //! plan changes; [`proposal::validate`] checks every proposal before the user can confirm it
 //! and [`proposal::apply`] checks it again before saving.
 //!
-//! - [`client`]: OpenRouter chat completions. Every request body carries
-//!   `provider.zdr = true` and a `max_tokens` cap ([`client::chat_body`]).
+//! - [`client`]: chat completions. Every OpenRouter request body carries
+//!   `provider.zdr = true`; every body carries a `max_tokens` cap ([`client::chat_body`]).
 //! - [`context`]: the minimized [`context::CoachContext`] sent to the model (computed
 //!   summaries only; no name, birth date, labs, GPS, activity names or ids).
 //! - [`guard`]: code-side refusal and emergency checks that run before any model call.
-//! - [`coach`]: weekly review, ask and propose flows.
+//! - [`coach`]: weekly review, ask and propose flows, and the custom endpoint's proposal
+//!   test.
 //! - [`settings`]: AI settings, the weekly-review cache and the model-list cache in `store`.
-//! - [`keyfile`]: the OpenRouter key in a mode-0600 file in the app data dir.
+//! - [`keyfile`]: each provider's key in its own mode-0600 file in the app data dir.
 
 pub mod client;
 pub mod coach;
@@ -24,7 +26,7 @@ pub mod prompts;
 pub mod proposal;
 pub mod settings;
 
-pub use client::OpenRouter;
+pub use client::{AiClient, Provider};
 
 /// Settings key holding the UI language (`"th"` or `"en"`).
 pub const UI_LANGUAGE_KEY: &str = "ui_language";
@@ -90,17 +92,17 @@ pub enum Error {
     /// The request never got an HTTP answer (offline, DNS, TLS, timeout).
     #[error("network: {0}")]
     Network(#[from] reqwest::Error),
-    /// OpenRouter rejected the API key (HTTP 401).
-    #[error("OpenRouter rejected the API key")]
+    /// The endpoint rejected the API key (HTTP 401).
+    #[error("the API key was rejected")]
     Unauthorized,
     /// Not enough OpenRouter credits (HTTP 402).
     #[error("OpenRouter: insufficient credits")]
     Credits,
     /// HTTP 429.
-    #[error("OpenRouter rate limit")]
+    #[error("rate limit")]
     RateLimited,
-    /// Any other OpenRouter error answer.
-    #[error("OpenRouter error {status}: {message}")]
+    /// Any other error answer.
+    #[error("AI API error {status}: {message}")]
     Api { status: u16, message: String },
     /// The model has no Zero Data Retention endpoint that supports this request.
     #[error("OpenRouter: no compatible endpoint: {0}")]

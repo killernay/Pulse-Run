@@ -171,13 +171,9 @@
       "zoneTime": "Time in each HR zone"
     },
     "eff": {
-      "title": "HR at the same pace",
-      "subtitle": "Average HR of run laps per session (labels = pace /km) · same pace, lower HR = fitter",
       "viewGroup": "Display mode",
       "view3d": "3D track",
-      "viewGraph": "Chart",
-      "empty": "No runs with laps yet",
-      "trace": "Run-lap HR"
+      "viewGraph": "Chart"
     },
     "daily": {
       "title": "Daily trends · {{n}} days",
@@ -491,6 +487,7 @@
       "garmin": "Connect Garmin",
       "profile": "Profile",
       "plan": "Training plan",
+      "screening": "Screening",
       "sync": "First sync"
     },
     "garmin": {
@@ -593,25 +590,41 @@
     },
     "track": {
       "noGL": "This device or browser can't show 3D (no WebGL support) — showing a chart instead",
-      "trend": {
-        "base": "Baseline",
-        "baseLabel": "Oldest run, used as the baseline",
-        "better": "{{d}} better than the oldest run",
-        "worse": "{{d}} worse than the oldest run",
-        "same": "= same",
-        "sameLabel": "Same as the oldest run"
-      },
-      "aria": "{{n}}-lane track: each runner moves at that run's real pace, the heart beats at its average HR",
-      "captionBold": "Same speed, lower heart rate = fitter",
-      "caption": "Faster runs pull ahead · hearts beat at the real average HR (green ≤ {{cap}} · yellow ≤ {{warn}} · red over the cap)",
-      "tableCaption": "Lane details, newest first",
+      "title": "Pace at HR {{hr}}",
+      "subtitle": "Estimated pace of each run at HR {{hr}} · faster = fitter",
+      "notEnough": "Not enough data to compare yet: {{n}} of {{min}} runs with at least 3 usable run laps (the first run lap and walking-pace laps don't count)",
+      "trend": "Trend (median of the last {{n}} untagged runs):",
+      "trendNone": "No trend yet: every recent run is tagged",
+      "trendLine": "trend {{pace}}",
+      "estimateNote": "Estimate ± ~30 s, trust the test result more",
+      "trace": "Pace at HR {{hr}}",
+      "base": "Baseline",
+      "baseLabel": "First run, used as the baseline",
+      "faster": "{{d}} per km faster than the first run",
+      "slower": "{{d}} per km slower than the first run",
+      "same": "= same",
+      "sameLabel": "Same as the first run",
+      "aria": "{{n}}-lane track: each runner runs at that run's estimated pace at HR {{hr}}; every heart beats at {{hr}}",
+      "captionBold": "Same heart rate, faster pace = fitter",
+      "caption": "Each runner runs at its estimated pace · every heart beats at HR {{hr}}",
+      "tableCaption": "Runs, newest first",
       "col": {
         "date": "Date",
-        "effTitle": "Average HR ÷ speed (km/h) — lower is better",
-        "eff": "HR per speed",
-        "vsOldest": "vs. oldest"
+        "pace": "Pace at HR {{hr}}",
+        "vsFirst": "vs. first",
+        "interval": "Run interval",
+        "tags": "Tags"
       },
-      "note": "HR per speed = average HR ÷ speed (km/h) · lower is better: fewer heartbeats for the same speed"
+      "tag": {
+        "strength": "Weights same day",
+        "strengthHint": "Tap to add or remove this tag. Tagged runs stay in the table but are left out of the trend.",
+        "manual": "set by you",
+        "lowReadiness": "Low readiness",
+        "test": "Test",
+        "testMeasured": "measured · HR {{hr}}"
+      },
+      "tagError": "Couldn't save the tag: {{error}}",
+      "note": "Estimated from each run's laps: HR = a(run) + b × speed, one slope b shared by all runs. The first run lap and walking-pace laps are left out. Tagged runs (weights the same day, readiness under 50) are listed but not in the trend. Test rows are measured averages."
     },
     "anim": {
       "pauseAria": "Pause animation",
@@ -755,7 +768,7 @@
   },
   "ai": {
     "settings": {
-      "title": "AI coach (OpenRouter)",
+      "title": "AI coach",
       "subtitle": "Optional — the app works fully without AI · The coach can only explain and suggest; safety numbers come from the app",
       "keyLabel": "OpenRouter API key",
       "keyHelp": "Stored only on this Mac, in a file only your account can read (like the Garmin login)",
@@ -791,12 +804,37 @@
       "saved": "Saved",
       "confirmClear": "Remove the key from this Mac? Saved summaries will be deleted too",
       "confirmClearYes": "Yes, remove key",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "providerLabel": "AI provider",
+      "providerOpenRouter": "OpenRouter",
+      "providerCustom": "Custom (OpenAI-compatible)",
+      "baseUrlLabel": "Base URL",
+      "baseUrlPlaceholder": "https://…/v1",
+      "baseUrlHelp": "https:// is required; http:// only for localhost and 127.0.0.1 · e.g. https://generativelanguage.googleapis.com/v1beta/openai (Gemini) or http://localhost:20128/v1 (9router)",
+      "saveUrl": "Save URL",
+      "customKeyLabel": "API key",
+      "customKeyPlaceholder": "The provider's API key",
+      "saveCustomKey": "Save key",
+      "customKeySavedOk": "Key saved · run Test connection to check it",
+      "customModelLabel": "Model",
+      "customModelPlaceholder": "e.g. gpt-4.1-mini",
+      "customModelHelp": "Pick from the provider's list or type a model id",
+      "customModelsError": "Couldn't load the provider's model list; type the model id",
+      "saveModel": "Save model",
+      "consentTitleCustom": "Before you enable: what gets sent to {{host}}",
+      "consentCustomHost": "Summary data will be sent to {{host}} under that provider's terms; the app can't control how it's stored.",
+      "consentCustomCost": "Any cost is billed by that provider; the app shows tokens in/out instead of prices",
+      "consentNeedsUrl": "Save the base URL first",
+      "testOkCustom": "Connected · {{model}}",
+      "proposalsOn": "Plan changes: available (the test proposal passed the app's checks)",
+      "proposalsOff": "Plan changes: off · this endpoint and model didn't return a valid plan proposal. Weekly review and questions still work",
+      "proposalsUntested": "Plan changes: not tested yet · run Test connection",
+      "confirmClearCustom": "Remove the custom provider's key from this Mac? Saved summaries will be deleted too"
     },
     "card": {
       "title": "AI weekly review",
       "setupTitle": "AI coach (optional)",
-      "setupText": "Let AI review your week and answer training questions from your summary data. Requires an OpenRouter API key",
+      "setupText": "Let AI review your week and answer training questions from your summary data. Requires an API key from OpenRouter or another OpenAI-compatible provider",
       "setupCta": "Set up AI coach",
       "consentText": "Key saved, but you haven't allowed data sharing yet",
       "generate": "Generate review",
@@ -841,25 +879,144 @@
       "pushed": "Sent to Garmin → sync your watch",
       "pushNeedsLogin": "Sending workouts requires signing in to Garmin with email in Settings",
       "cancelled": "Proposal cancelled",
-      "disclaimer": "Not medical advice · If anything feels wrong, stop and see a doctor"
+      "disclaimer": "Not medical advice · If anything feels wrong, stop and see a doctor",
+      "proposeOff": "Plan changes are off for this AI endpoint: it didn't return a valid plan proposal in the connection test. Questions still work",
+      "proposeUntested": "Run Test connection in Settings to turn on plan changes for this AI endpoint"
     },
     "meta": "{{model}} · {{cost}}",
+    "metaTokens": "{{model}} · {{prompt}} tokens in · {{completion}} out",
     "noModel": "No AI call",
     "costUnknown": "Cost unknown",
     "costFree": "$0",
     "costApprox": "≈ ${{usd}}",
     "errors": {
-      "ai_not_configured": "AI coach isn't set up yet (no API key)",
+      "ai_not_configured": "AI coach isn't set up yet (API key, URL or model missing)",
       "ai_no_consent": "You haven't allowed sending data to AI in Settings",
-      "ai_unauthorized": "OpenRouter rejected this API key",
+      "ai_unauthorized": "The AI provider rejected this API key",
       "ai_credits": "Not enough OpenRouter credits — top up at openrouter.ai",
-      "ai_rate_limited": "OpenRouter is rate-limiting requests; try again later",
-      "ai_api": "OpenRouter returned an error; try again or switch models",
+      "ai_rate_limited": "The AI provider is rate-limiting requests; try again later",
+      "ai_api": "The AI provider returned an error; try again or switch models",
       "ai_no_endpoint": "This model has no private (ZDR) endpoint that supports this request — choose another model in Settings",
       "ai_bad_output": "The model replied in an unusable format; try again or switch models",
       "ai_rejected": "The app doesn't allow this proposal",
+      "ai_proposals_unsupported": "This AI endpoint can't make plan changes (it didn't pass the connection test)",
       "key_file": "Couldn't read or save the API key file",
       "network": "Couldn't connect to the network"
+    }
+  },
+  "screening": {
+    "title": "Pre-exercise screening",
+    "sub": "A few questions before your first plan. They decide whether you should see a doctor before training. Answer for how you are now.",
+    "q": {
+      "active": "In the last 3 months, have you done at least 30 minutes of moderate exercise on 3 days a week?",
+      "conditions": "Has a doctor told you that you have any of these?",
+      "symptoms": "Lately, have you had any of these, at rest or when active?",
+      "advisory": "Does any of this apply to you right now?",
+      "intensity": "How hard do you want to train?"
+    },
+    "yes": "Yes",
+    "no": "No",
+    "answerActive": "Answer the first question",
+    "condition": {
+      "heart": "Heart or blood-vessel disease (AF included)",
+      "diabetes": "Diabetes",
+      "kidney": "Kidney disease"
+    },
+    "symptom": {
+      "chest": "Pain, pressure or tightness in the chest, neck, jaw or arms",
+      "breath": "Short of breath at rest or with light effort",
+      "dizzy": "Dizzy, light-headed or fainting",
+      "palp_new": "Palpitations that are new or worse than before",
+      "palp_known_af": "My usual AF palpitations, known to my doctor and unchanged",
+      "ankle": "Swollen ankles",
+      "fatigue": "Unusually tired doing my usual things"
+    },
+    "advisory": {
+      "injury": "A muscle or joint injury",
+      "pregnancy": "Pregnant",
+      "illness": "Unwell right now, e.g. a cold or fever"
+    },
+    "intensity": {
+      "light": "Light",
+      "moderate": "Moderate (the Pulse Run plan)",
+      "vigorous": "Hard"
+    },
+    "submit": "Submit answers",
+    "submitting": "Saving…",
+    "later": "Later",
+    "disclaimer": "Based on the ACSM 2015 pre-participation logic; it does not replace your doctor's advice. Your usual, stable AF palpitations are not counted while a doctor's OK from the last 12 months is on file. This rule is waiting for a physician's review.",
+    "outcome": {
+      "none": "No doctor's OK needed",
+      "before_vigorous": "Doctor's OK before hard exercise",
+      "before_any": "See a doctor before starting",
+      "stop_and_see": "Stop and see a doctor"
+    },
+    "headline": {
+      "stop": "Stop exercising and see a doctor first",
+      "see_doctor_first": "See a doctor and get an HR cap before starting. No plan yet",
+      "moderate_only": "No hard exercise until a doctor's OK: the plan stays moderate",
+      "moderate": "A moderate plan is fine",
+      "cleared": "Your doctor's OK covers this: a plan is fine",
+      "ok": "A plan is fine"
+    },
+    "reason": {
+      "active_symptoms": "You exercise regularly but have symptoms: stop and see a doctor before any exercise.",
+      "active_disease": "You exercise regularly and have a condition but no symptoms: moderate exercise can go on; hard exercise needs a doctor's OK.",
+      "active_healthy": "You exercise regularly with no condition and no symptoms: no doctor's OK needed.",
+      "inactive_symptoms": "You don't exercise regularly yet and have symptoms: get a doctor's OK before starting.",
+      "inactive_disease": "You don't exercise regularly yet and have a condition: get a doctor's OK before starting.",
+      "inactive_healthy": "No condition and no symptoms: start light to moderate and build up slowly."
+    },
+    "advice": {
+      "injury": "Injured: avoid movements that hurt and ask your doctor or physiotherapist before running.",
+      "pregnancy": "Pregnant: ask your obstetrician how hard you may exercise.",
+      "illness": "Unwell: rest until you feel better, then start again gently."
+    },
+    "noPlan": "No training plan until a doctor's OK. When you have it, record it in Settings → Pre-exercise screening.",
+    "stridesOff": "Strides stay out of the plan until a doctor's OK.",
+    "banner": {
+      "never_screened": "Answer the pre-exercise screening before training.",
+      "twelve_months": "It's been 12 months since your last screening. Answer it again.",
+      "conditions_changed": "Your conditions changed in your profile. Answer the screening again.",
+      "blocked": "Your screening says to see a doctor before training, so sending to Garmin is off.",
+      "open": "Open screening"
+    },
+    "settings": {
+      "subtitle": "Answered before training and again every 12 months. Record your doctor's OK here.",
+      "last": "Last answered {{date}}",
+      "never": "Not answered yet",
+      "nextDue": "Next due {{date}}",
+      "redo": "Answer again",
+      "start": "Answer now",
+      "newSymptom": "Report a new symptom",
+      "newSymptomHelp": "A new or worse symptom ends your doctor's OK. Tick what you feel now.",
+      "clearance": "My doctor cleared me to train",
+      "clearanceDate": "Date of the doctor's OK",
+      "clearanceSave": "Save doctor's OK",
+      "clearanceSaved": "Saved",
+      "clearanceNone": "No doctor's OK on file",
+      "clearanceOn": "Doctor's OK on {{date}}, valid until {{until}}",
+      "clearanceExpired": "Doctor's OK from {{date}} expired on {{until}}",
+      "clearanceChanged": "Doctor's OK from {{date}} no longer counts: a new or worse symptom was reported",
+      "clearanceFuture": "The date can't be in the future"
+    },
+    "report": {
+      "title": "Pre-exercise screening",
+      "never": "Not answered yet.",
+      "answered": "Answered {{date}} (self-reported)",
+      "active": "Regular exercise: {{answer}}",
+      "conditions": "Known disease: {{list}}",
+      "symptoms": "Symptoms: {{list}}",
+      "advisory": "Other: {{list}}",
+      "intensity": "Wants: {{level}}",
+      "none": "none",
+      "outcome": "Result: {{outcome}}",
+      "newSymptom": "reported as a new symptom",
+      "now": "now: {{headline}}",
+      "clearance": "Doctor's OK: {{date}} (valid until {{until}})",
+      "expired": "expired",
+      "changed": "symptoms changed since",
+      "basis": "ACSM 2015 pre-participation logic. Known, stable AF palpitations are not counted while a doctor's OK from the last 12 months is on file."
     }
   },
   "errors": {

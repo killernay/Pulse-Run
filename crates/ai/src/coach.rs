@@ -1,13 +1,15 @@
-//! The three coach flows: weekly review, ask, and plan-change proposal.
+//! The three coach flows (weekly review, ask, plan-change proposal) and the custom
+//! endpoint's proposal test.
 
 use chrono::{Days, NaiveDate, Utc};
 use pulse_core::plan::Plan;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use store::Store;
 
 use crate::Lang;
-use crate::client::{ChatOutput, ChatRequest, JsonSchema, Message, OpenRouter};
-use crate::context::{CoachContext, plan_days};
+use crate::client::{AiClient, ChatOutput, ChatRequest, JsonSchema, Message, TokenUsage};
+use crate::context::{self, CoachContext, plan_days};
 use crate::guard::{self, Verdict, emergency_text, refusal_text};
 use crate::prompts::{self, REFUSED_MARKER};
 use crate::proposal::{self, Proposal, Violation};
@@ -32,6 +34,9 @@ pub struct WeeklyReview {
     pub highlights: Vec<String>,
     pub model: String,
     pub cost_usd: Option<f64>,
+    /// Token counts, shown instead of a cost for a custom endpoint (`None` for OpenRouter).
+    #[serde(default)]
+    pub tokens: Option<TokenUsage>,
     /// UTC ISO time the model answered.
     pub generated_at: String,
     /// True when served from today's cache (no new cost).
@@ -49,6 +54,8 @@ pub struct Answer {
     /// `None` when no model was called.
     pub model: Option<String>,
     pub cost_usd: Option<f64>,
+    /// Token counts for a custom endpoint (`None` for OpenRouter or without a model call).
+    pub tokens: Option<TokenUsage>,
 }
 
 /// `ai_propose_plan_change` answer.
@@ -62,6 +69,8 @@ pub struct ProposalOutcome {
     pub emergency: bool,
     pub model: Option<String>,
     pub cost_usd: Option<f64>,
+    /// Token counts for a custom endpoint (`None` for OpenRouter or without a model call).
+    pub tokens: Option<TokenUsage>,
 }
 
 fn now_iso() -> String {
@@ -80,6 +89,7 @@ fn fixed(verdict: Verdict, lang: Lang) -> Option<Answer> {
         emergency,
         model: None,
         cost_usd: None,
+        tokens: None,
     })
 }
 
@@ -129,9 +139,22 @@ fn truncate(s: &str) -> String {
     s.chars().take(HISTORY_MESSAGE_MAX_CHARS).collect()
 }
 
+/// The answer without a surrounding markdown code fence (```` ```json … ``` ````), which
+/// some OpenAI-compatible models add around JSON.
+fn unfenced(text: &str) -> &str {
+    let t = text.trim();
+    let Some(inner) = t.strip_prefix("```").and_then(|s| s.strip_suffix("```")) else {
+        return t;
+    };
+    inner
+        .strip_prefix("json")
+        .unwrap_or(inner)
+        .trim()
+}
+
 /// Weekly summary as markdown plus highlights.
 pub async fn weekly_review(
-    client: &OpenRouter,
+    client: &AiClient,
     model: &str,
     ctx: &CoachContext,
     lang: Lang,
@@ -156,7 +179,7 @@ pub async fn weekly_review(
         #[serde(default)]
         highlights: Vec<String>,
     }
-    let (text_markdown, highlights) = match serde_json::from_str::<Shape>(&out.text) {
+    let (text_markdown, highlights) = match serde_json::from_str::<Shape>(unfenced(&out.text)) {
         Ok(s) if !s.text_markdown.trim().is_empty() => (s.text_markdown, s.highlights),
         // A model that ignored the schema but answered in markdown is still usable.
         _ if !out.text.trim_start().starts_with('{') => (out.text.clone(), Vec::new()),
@@ -170,6 +193,7 @@ pub async fn weekly_review(
             .filter(|h| !h.is_empty())
             .take(5)
             .collect(),
+        tokens: out.tokens(),
         model: out.model,
         cost_usd: out.cost_usd,
         generated_at: now_iso(),
@@ -187,7 +211,7 @@ fn bad_output(out: &ChatOutput) -> Error {
 /// Answers a wellness/training question. The guard runs first; medical questions get the
 /// fixed refusal and emergencies the fixed safety message, both without a model call.
 pub async fn ask(
-    client: &OpenRouter,
+    client: &AiClient,
     model: &str,
     ctx: &CoachContext,
     question: &str,
@@ -211,6 +235,7 @@ pub async fn ask(
         .await?;
     let refused = out.text.contains(REFUSED_MARKER);
     Ok(Answer {
+        tokens: out.tokens(),
         answer_markdown: if refused {
             refusal_text(lang).to_owned()
         } else {
@@ -226,7 +251,7 @@ pub async fn ask(
 /// Asks the model for a plan change and validates it against `plan` and the context's
 /// code-owned limits (`ctx.hr_zones`). Nothing is saved here.
 pub async fn propose(
-    client: &OpenRouter,
+    client: &AiClient,
     model: &str,
     ctx: &CoachContext,
     plan: &Plan,
@@ -244,6 +269,7 @@ pub async fn propose(
             emergency: a.emergency,
             model: None,
             cost_usd: None,
+            tokens: None,
         });
     }
     let end = today
@@ -268,7 +294,7 @@ pub async fn propose(
             }),
         })
         .await?;
-    let v: Value = serde_json::from_str(&out.text).map_err(|_| bad_output(&out))?;
+    let v: Value = serde_json::from_str(unfenced(&out.text)).map_err(|_| bad_output(&out))?;
     let (proposal, violations) = proposal::validate(&v, plan, today, &ctx.hr_zones, lang);
     Ok(ProposalOutcome {
         valid: violations.is_empty(),
@@ -276,7 +302,55 @@ pub async fn propose(
         violations,
         refusal: None,
         emergency: false,
+        tokens: out.tokens(),
         model: Some(out.model),
         cost_usd: out.cost_usd,
     })
+}
+
+/// Result of [`test_proposals`].
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ProposalTest {
+    /// The endpoint answered a plan proposal that passed [`proposal::validate`].
+    pub supported: bool,
+    pub model: String,
+    pub tokens: Option<TokenUsage>,
+}
+
+/// Made-up data for the proposal test: the AF Base plan from this start, "today" and a
+/// request that a valid answer can satisfy (the 28th is a walk day in that plan).
+const TEST_PLAN_START: (i32, u32, u32) = (2026, 11, 14);
+const TEST_TODAY: (i32, u32, u32) = (2026, 11, 27);
+const TEST_REQUEST: &str = "I feel drained this week. Make 2026-11-28 a rest day.";
+
+fn date((y, m, d): (i32, u32, u32)) -> NaiveDate {
+    NaiveDate::from_ymd_opt(y, m, d).unwrap_or_default()
+}
+
+/// The custom endpoint's connection test: one plan-proposal request built only from
+/// made-up data (an empty in-memory store with the AF Base plan; no user data), through the
+/// same [`propose`] flow and validation as real requests. An answer that is not usable
+/// JSON or fails validation means plan proposals are not supported; transport and API
+/// errors are returned as errors.
+pub async fn test_proposals(client: &AiClient, model: &str) -> Result<ProposalTest> {
+    let today = date(TEST_TODAY);
+    let (ctx, plan) = {
+        let store = Store::open_in_memory()?;
+        let plan = Plan::af_base(date(TEST_PLAN_START));
+        plan.save(&store)?;
+        (context::build(&store, today, false)?, plan)
+    };
+    match propose(client, model, &ctx, &plan, today, TEST_REQUEST, Lang::En).await {
+        Ok(o) => Ok(ProposalTest {
+            supported: o.valid && o.refusal.is_none(),
+            model: o.model.unwrap_or_else(|| model.to_owned()),
+            tokens: o.tokens,
+        }),
+        Err(Error::BadOutput(_)) => Ok(ProposalTest {
+            supported: false,
+            model: model.to_owned(),
+            tokens: None,
+        }),
+        Err(e) => Err(e),
+    }
 }

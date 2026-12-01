@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Printer } from 'lucide-react';
-import { api, errorText, printPage, type DoctorReport } from '../api';
+import { api, errorText, printPage, type DoctorReport, type ScreeningStatus } from '../api';
 import { fmtNumMax } from '../i18n/format';
 
 // Finding levels map onto status colours: action → bad, watch → warn, info → neutral.
@@ -107,6 +107,8 @@ export function DoctorReportTab() {
           <span style={{ color: 'var(--text-muted)' }}>{t('doctor.summary.generated', { at: r.generated_at })}</span>
         </p>
       </Section>
+
+      <ScreeningReport s={r.screening} />
 
       <Section title={t('doctor.findings')}>
         <ul style={{ fontSize: 13, paddingLeft: 18, margin: 0 }}>
@@ -218,5 +220,45 @@ export function DoctorReportTab() {
         </div>
       </Section>
     </div>
+  );
+}
+
+/** Pre-exercise screening: date, answers, result and the doctor's OK. */
+function ScreeningReport({ s }: { s: ScreeningStatus | null }) {
+  const { t } = useTranslation();
+  const latest = s?.latest;
+  const list = (items: string[]) => (items.length ? items.join(', ') : t('screening.report.none'));
+  return (
+    <Section title={t('screening.report.title')}>
+      {!s || !latest ? (
+        <p style={{ fontSize: 13 }}>{t('screening.report.never')}</p>
+      ) : (
+        <p style={{ fontSize: 13 }}>
+          {t('screening.report.answered', { date: latest.day })}
+          <br />
+          {t('screening.report.active', { answer: t(latest.answers.active ? 'screening.yes' : 'screening.no') })}
+          {' · '}
+          {t('screening.report.conditions', { list: list(latest.answers.conditions.map((k) => t(`screening.condition.${k}`))) })}
+          <br />
+          {t('screening.report.symptoms', { list: list(latest.answers.symptoms.map((k) => t(`screening.symptom.${k}`))) })}
+          <br />
+          {t('screening.report.advisory', { list: list(latest.answers.advisory.map((k) => t(`screening.advisory.${k}`))) })}
+          {' · '}
+          {t('screening.report.intensity', { level: t(`screening.intensity.${latest.answers.intensity}`) })}
+          <br />
+          {t('screening.report.outcome', { outcome: t(`screening.outcome.${latest.outcome}`) })}
+          {latest.new_symptom && ` · ${t('screening.report.newSymptom')}`}
+          {s.decision.headline && <> · {t('screening.report.now', { headline: t(`screening.headline.${s.decision.headline}`) })}</>}
+          <br />
+          {!s.clearance
+            ? t('screening.settings.clearanceNone')
+            : t('screening.report.clearance', { date: s.clearance.day, until: s.clearance.expires })}
+          {s.clearance?.expired && ` · ${t('screening.report.expired')}`}
+          {s.clearance?.symptoms_changed && ` · ${t('screening.report.changed')}`}
+          <br />
+          <span style={{ color: 'var(--text-muted)' }}>{t('screening.report.basis')}</span>
+        </p>
+      )}
+    </Section>
   );
 }

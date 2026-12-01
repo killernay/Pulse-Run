@@ -92,14 +92,14 @@ fn migrations_are_idempotent_on_disk() {
     let _ = std::fs::remove_file(&path);
     {
         let s = Store::open(&path).unwrap();
-        assert_eq!(s.schema_version().unwrap(), 1);
+        assert_eq!(s.schema_version().unwrap(), 2);
         s.upsert_metric(&metric("garmin", "resting_hr", "2026-11-01", 58.0))
             .unwrap();
     }
     // Re-open twice: no migration re-run, data intact.
     for _ in 0..2 {
         let s = Store::open(&path).unwrap();
-        assert_eq!(s.schema_version().unwrap(), 1);
+        assert_eq!(s.schema_version().unwrap(), 2);
         let rows = s
             .metrics_range("resting_hr", None, "2026-11-01", "2026-11-01")
             .unwrap();

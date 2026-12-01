@@ -2,13 +2,15 @@
 //! trends and plan adherence. JSON field names match the original dashboard
 //! API, so the UI consumes it unchanged.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use chrono::{Datelike, Days, NaiveDate, NaiveDateTime};
 use serde::Serialize;
-use store::{Activity, ActivityLap, PlanKind, Store};
+use serde_json::Value;
+use store::{Activity, ActivityLap, PlanDay, PlanKind, Store};
 
 use crate::Result;
+use crate::doctor::Profile;
 use crate::num::{round, round_int, truthy};
 use crate::plan::EASY_HR;
 use crate::source::{APPLE, GARMIN};
@@ -424,12 +426,339 @@ pub struct Week {
     pub who_min: f64,
 }
 
+/// Reference HR when the profile keeps the default Easy zone (the 20′ test target).
+pub const REF_HR_DEFAULT: u32 = 125;
+/// Run laps slower than 12:00/km are walking and stay out of the model.
+pub const WALK_PACE_SEC_PER_KM: f64 = 720.0;
+/// Run laps shorter than this (strides, lap-button blips) have no settled HR.
+const MIN_MODEL_LAP_S: f64 = 60.0;
+/// A session enters the model with at least this many laps left after filtering.
+pub const MIN_MODEL_LAPS: usize = 3;
+/// Fewer sessions than this: no estimates (`not_enough_data`).
+pub const MIN_MODEL_SESSIONS: usize = 4;
+/// The trend is the median of this many latest untagged sessions.
+pub const TREND_SESSIONS: usize = 3;
+/// Garmin Training Readiness below this tags the day `low_readiness`.
+pub const LOW_READINESS: f64 = 50.0;
+/// Settings key: JSON map activity id → manual `strength_same_day` tag.
+pub const TAG_OVERRIDES_KEY: &str = "efficiency_tag_overrides";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EfficiencyState {
+    Ok,
+    NotEnoughData,
+}
+
+/// One Garmin run in the pace-at-reference-HR model.
 #[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct EfficiencyPoint {
+pub struct EfficiencySession {
     pub date: String,
     pub activity_id: String,
+    pub name: String,
+    /// Estimated pace at the reference HR; `None` when the fit puts it out of reach.
+    pub pace_sec_per_km: Option<i64>,
+    /// Laps the model used (run laps minus the first and walking-pace ones).
+    pub laps_used: usize,
+    /// Median run-lap duration, whole minutes.
+    pub interval_min: Option<i64>,
+    /// Effective tag: the manual override when set, else the automatic rule.
+    pub strength_same_day: bool,
+    /// The automatic rule alone (strength activity, or a strength plan day).
+    pub strength_auto: bool,
+    pub strength_override: Option<bool>,
+    pub low_readiness: bool,
+}
+
+impl EfficiencySession {
+    pub fn tagged(&self) -> bool {
+        self.strength_same_day || self.low_readiness
+    }
+}
+
+/// A 20′ test run: measured averages, not an estimate.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct EfficiencyTest {
+    pub date: String,
+    pub activity_id: String,
+    pub name: String,
     pub pace_sec_per_km: Option<i64>,
     pub avg_hr: Option<i64>,
+}
+
+/// Pace at the reference HR per session (faster = fitter).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Efficiency {
+    pub state: EfficiencyState,
+    pub ref_hr: u32,
+    /// Shared slope, bpm per km/h; `None` without enough data.
+    pub slope_bpm_per_kmh: Option<f64>,
+    /// Sessions with enough laps for the model (shown even when there are too few).
+    pub qualifying_sessions: usize,
+    pub min_sessions: usize,
+    /// Estimated sessions, oldest first; empty when `not_enough_data`.
+    pub sessions: Vec<EfficiencySession>,
+    /// Median estimate of the latest untagged sessions.
+    pub trend_pace_sec_per_km: Option<i64>,
+    pub trend_sessions: usize,
+    /// Test runs, oldest first, in any state.
+    pub tests: Vec<EfficiencyTest>,
+}
+
+/// Reference HR: [`REF_HR_DEFAULT`] with the default Easy zone, else the zone's midpoint.
+pub fn reference_hr(easy: Option<(u32, u32)>) -> u32 {
+    match easy {
+        Some((lo, hi)) if (lo, hi) != EASY_HR && hi > lo => {
+            (f64::from(lo + hi) / 2.0).round() as u32
+        }
+        _ => REF_HR_DEFAULT,
+    }
+}
+
+/// The profile's Easy zone `[low, high]` (numbers or numeric text); `None` if unset or invalid.
+pub fn profile_easy_zone(profile: &Profile) -> Option<(u32, u32)> {
+    let easy = profile.hr_zones.as_ref()?.easy.as_ref()?;
+    let bpm = |v: Option<&Value>| {
+        let v = v?;
+        let n = v.as_f64().or_else(|| v.as_str()?.trim().parse().ok())?;
+        (n.is_finite() && (30.0..=250.0).contains(&n)).then(|| n.round() as u32)
+    };
+    Some((bpm(easy.get(0))?, bpm(easy.get(1))?))
+}
+
+fn is_run_lap(l: &ActivityLap) -> bool {
+    matches!(l.intensity.as_deref(), Some("ACTIVE" | "INTERVAL"))
+}
+
+/// Model points `(speed km/h, avg HR)` of one session: run laps (`ACTIVE`/`INTERVAL`) in lap
+/// order without the first one (HR still rising), walking-pace laps and sub-minute laps.
+pub fn model_laps(laps: &[ActivityLap]) -> Vec<(f64, f64)> {
+    let mut runs: Vec<&ActivityLap> = laps.iter().filter(|l| is_run_lap(l)).collect();
+    runs.sort_by_key(|l| l.idx);
+    runs.iter()
+        .skip(1)
+        .filter_map(|l| {
+            let s = l.seconds.filter(|s| *s >= MIN_MODEL_LAP_S)?;
+            let m = l.meters.filter(|m| *m > 0.0)?;
+            let hr = truthy(l.avg_hr)?;
+            (s / (m / 1000.0) <= WALK_PACE_SEC_PER_KM).then_some((m / s * 3.6, hr))
+        })
+        .collect()
+}
+
+/// Fits HR = a(session) + b·speed with one shared slope `b` by within-session least squares.
+/// Returns `(b, [a per session])`; `None` without any within-session speed variation.
+pub fn fit_shared_slope(sessions: &[Vec<(f64, f64)>]) -> Option<(f64, Vec<f64>)> {
+    let means: Vec<(f64, f64)> = sessions
+        .iter()
+        .map(|pts| {
+            let n = pts.len().max(1) as f64;
+            let (v, h) = pts.iter().fold((0.0, 0.0), |(v, h), p| (v + p.0, h + p.1));
+            (v / n, h / n)
+        })
+        .collect();
+    let (mut sxy, mut sxx) = (0.0, 0.0);
+    for (pts, (mv, mh)) in sessions.iter().zip(&means) {
+        for (v, h) in pts {
+            sxy += (v - mv) * (h - mh);
+            sxx += (v - mv) * (v - mv);
+        }
+    }
+    if sxx <= f64::EPSILON {
+        return None;
+    }
+    let b = sxy / sxx;
+    Some((b, means.iter().map(|(mv, mh)| mh - b * mv).collect()))
+}
+
+/// Pace (s/km) where `a + b·speed` reaches `hr`; `None` when out of reach.
+pub fn pace_at_hr(a: f64, b: f64, hr: f64) -> Option<i64> {
+    let v = (hr - a) / b;
+    (b > 0.0 && v.is_finite() && v > 0.0).then(|| round_int(3600.0 / v))
+}
+
+fn median(mut xs: Vec<f64>) -> Option<f64> {
+    if xs.is_empty() {
+        return None;
+    }
+    xs.sort_by(f64::total_cmp);
+    let n = xs.len();
+    Some(if n % 2 == 1 {
+        xs[n / 2]
+    } else {
+        (xs[n / 2 - 1] + xs[n / 2]) / 2.0
+    })
+}
+
+/// Manual `strength_same_day` tags by activity id (a malformed setting reads as none).
+pub fn tag_overrides(store: &Store) -> Result<BTreeMap<String, bool>> {
+    match store.setting::<BTreeMap<String, bool>>(TAG_OVERRIDES_KEY) {
+        Ok(m) => Ok(m.unwrap_or_default()),
+        Err(store::Error::Json(_)) => Ok(BTreeMap::new()),
+        Err(e) => Err(e.into()),
+    }
+}
+
+/// Sets (`Some`) or clears (`None`) the manual `strength_same_day` tag of one activity.
+pub fn set_strength_override(store: &Store, activity_id: &str, value: Option<bool>) -> Result<()> {
+    let mut m = tag_overrides(store)?;
+    match value {
+        Some(v) => m.insert(activity_id.to_owned(), v),
+        None => m.remove(activity_id),
+    };
+    Ok(store.set_setting(TAG_OVERRIDES_KEY, &m)?)
+}
+
+fn strength_plan_day(p: &PlanDay) -> bool {
+    p.kind == PlanKind::Strength
+        || p.title.contains("เวท")
+        || p.title.to_lowercase().contains("strength")
+}
+
+fn test_run(w: &Workout, plan_day: Option<&PlanDay>) -> bool {
+    plan_day
+        .and_then(|p| p.workout_key.as_deref())
+        .is_some_and(|k| k.starts_with("test"))
+        || w.name.contains("Test")
+}
+
+/// Pace at the reference HR over `runs` (workouts in `[from, today]`, any order).
+pub fn efficiency(
+    store: &Store,
+    from: NaiveDate,
+    today: NaiveDate,
+    runs: &[Workout],
+) -> Result<Efficiency> {
+    let ref_hr = reference_hr(profile_easy_zone(&Profile::load(store)?));
+    let readiness = metric_by_day(store, GARMIN, "training_readiness", from, today)?;
+    let plan: HashMap<String, PlanDay> = store
+        .plan_range(&iso(from), &iso(today))?
+        .into_iter()
+        .map(|p| (p.day.clone(), p))
+        .collect();
+    let overrides = tag_overrides(store)?;
+    let strength_days: HashSet<&str> = runs
+        .iter()
+        .filter(|w| w.activity_type == "strength")
+        .map(Workout::day)
+        .collect();
+    let garmin_prefix = format!("{GARMIN}:");
+
+    let mut ordered: Vec<&Workout> = runs
+        .iter()
+        .filter(|w| w.activity_type == "running")
+        .collect();
+    ordered.sort_by(|a, b| {
+        a.start_time
+            .cmp(&b.start_time)
+            .then_with(|| a.id.cmp(&b.id))
+    });
+
+    let mut tests = Vec::new();
+    let mut candidates: Vec<(EfficiencySession, Vec<(f64, f64)>)> = Vec::new();
+    for w in ordered {
+        let plan_day = plan.get(w.day());
+        if test_run(w, plan_day) {
+            let s = w.run_summary.as_ref();
+            tests.push(EfficiencyTest {
+                date: w.day().into(),
+                activity_id: w.id.clone(),
+                name: w.name.clone(),
+                pace_sec_per_km: s.and_then(|s| s.avg_pace_sec_per_km).or_else(|| {
+                    let km = w.distance_km?;
+                    (w.duration_min > 0.0).then(|| round_int(w.duration_min * 60.0 / km))
+                }),
+                avg_hr: s.and_then(|s| s.avg_hr).or(truthy(w.avg_hr).map(round_int)),
+            });
+            continue;
+        }
+        if !w.id.starts_with(&garmin_prefix) {
+            continue;
+        }
+        let raw = store.laps_for(&w.id)?;
+        let pts = model_laps(&raw);
+        if pts.len() < MIN_MODEL_LAPS {
+            continue;
+        }
+        let interval_min = median(
+            raw.iter()
+                .filter(|l| is_run_lap(l))
+                .filter_map(|l| truthy(l.seconds))
+                .collect(),
+        )
+        .map(|s| round_int(s / 60.0));
+        let strength_auto =
+            strength_days.contains(w.day()) || plan_day.is_some_and(strength_plan_day);
+        let strength_override = overrides.get(&w.id).copied();
+        candidates.push((
+            EfficiencySession {
+                date: w.day().into(),
+                activity_id: w.id.clone(),
+                name: w.name.clone(),
+                pace_sec_per_km: None,
+                laps_used: pts.len(),
+                interval_min,
+                strength_same_day: strength_override.unwrap_or(strength_auto),
+                strength_auto,
+                strength_override,
+                low_readiness: readiness.get(w.day()).is_some_and(|r| *r < LOW_READINESS),
+            },
+            pts,
+        ));
+    }
+
+    let qualifying_sessions = candidates.len();
+    let fit = (qualifying_sessions >= MIN_MODEL_SESSIONS)
+        .then(|| {
+            fit_shared_slope(
+                &candidates
+                    .iter()
+                    .map(|(_, p)| p.clone())
+                    .collect::<Vec<_>>(),
+            )
+        })
+        .flatten()
+        .filter(|(b, _)| *b > 0.0);
+    let Some((b, intercepts)) = fit else {
+        return Ok(Efficiency {
+            state: EfficiencyState::NotEnoughData,
+            ref_hr,
+            slope_bpm_per_kmh: None,
+            qualifying_sessions,
+            min_sessions: MIN_MODEL_SESSIONS,
+            sessions: Vec::new(),
+            trend_pace_sec_per_km: None,
+            trend_sessions: 0,
+            tests,
+        });
+    };
+    let sessions: Vec<EfficiencySession> = candidates
+        .into_iter()
+        .zip(intercepts)
+        .map(|((s, _), a)| EfficiencySession {
+            pace_sec_per_km: pace_at_hr(a, b, f64::from(ref_hr)),
+            ..s
+        })
+        .collect();
+    let latest: Vec<f64> = sessions
+        .iter()
+        .rev()
+        .filter(|s| !s.tagged())
+        .filter_map(|s| s.pace_sec_per_km)
+        .take(TREND_SESSIONS)
+        .map(|p| p as f64)
+        .collect();
+    Ok(Efficiency {
+        state: EfficiencyState::Ok,
+        ref_hr,
+        slope_bpm_per_kmh: Some(round(b, 2)),
+        qualifying_sessions,
+        min_sessions: MIN_MODEL_SESSIONS,
+        trend_sessions: latest.len(),
+        trend_pace_sec_per_km: median(latest).map(round_int),
+        sessions,
+        tests,
+    })
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -543,7 +872,7 @@ pub struct ExerciseDashboard {
     pub daily: Vec<DailyPoint>,
     pub weekly: Vec<Week>,
     pub workouts: Vec<Workout>,
-    pub efficiency: Vec<EfficiencyPoint>,
+    pub efficiency: Efficiency,
     pub plan: Vec<PlanEntry>,
     pub form_trend: Vec<FormPoint>,
     pub form_zones: FormZones,
@@ -655,22 +984,12 @@ pub fn dashboard(store: &Store, today: NaiveDate, days: u32) -> Result<ExerciseD
         })
         .collect();
 
-    let efficiency = workouts
-        .iter()
-        .rev()
-        .filter_map(|w| {
-            let s = w.run_summary.as_ref()?;
-            let ok = s.run_laps >= 3
-                && s.avg_pace_sec_per_km.is_some_and(|p| p != 0)
-                && s.avg_hr.is_some_and(|h| h != 0);
-            ok.then(|| EfficiencyPoint {
-                date: w.day().into(),
-                activity_id: w.id.clone(),
-                pace_sec_per_km: s.avg_pace_sec_per_km,
-                avg_hr: s.avg_hr,
-            })
-        })
-        .collect();
+    let efficiency = efficiency(
+        store,
+        minus_days(today, FORM_TREND_DAYS - 1),
+        today,
+        &form_runs,
+    )?;
 
     let mut by_date: HashMap<&str, Vec<&Workout>> = HashMap::new();
     for w in &workouts {
@@ -707,12 +1026,17 @@ pub fn dashboard(store: &Store, today: NaiveDate, days: u32) -> Result<ExerciseD
             }
         })
         .collect();
-    let planned = store.plan_day(&today_s)?.map(|p| Planned {
-        title: p.title,
-        kind: p.kind,
-        detail: p.detail,
-        workout_key: p.workout_key,
-    });
+    // Without strides unless the Screening allows them.
+    let planned = store
+        .plan_day(&today_s)?
+        .map(|p| crate::screening::training_day(store, today, p))
+        .transpose()?
+        .map(|p| Planned {
+            title: p.title,
+            kind: p.kind,
+            detail: p.detail,
+            workout_key: p.workout_key,
+        });
 
     let form_trend = form_runs
         .iter()

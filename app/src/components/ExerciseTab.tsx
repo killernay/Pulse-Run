@@ -1,17 +1,17 @@
 import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   RefreshCw, Gauge, BatteryCharging, Heart, Activity as ActivityIcon, HeartPulse, Moon,
   Footprints, TrendingDown, BarChart3, CalendarDays, Flame, Target, Check, Trophy,
 } from 'lucide-react';
 import {
-  api, errorText, type EfficiencyPoint, type ExerciseDashboard, type ExerciseLap, type ExerciseWorkout, type FormZoneMetric,
+  api, errorText, type EfficiencySession, type EfficiencyTest, type ExerciseDashboard, type ExerciseLap, type ExerciseWorkout, type FormZoneMetric,
 } from '../api';
 import { syncMessageText, syncStartText, useSyncNow, useSyncStatus } from '../sync';
 import { useTranslation } from 'react-i18next';
 import i18n from '../i18n';
 import {
-  fmtDate, fmtDateTime, fmtDayMonth, fmtDuration, fmtMinSec, fmtPace, fmtStamp, fmtTimeAgo, fmtWeekday, pad2, unit,
+  fmtDate, fmtDateTime, fmtDayMonth, fmtDuration, fmtMinSec, fmtPace, fmtPaceUnit, fmtStamp, fmtTimeAgo, fmtWeekday, pad2, unit,
 } from '../i18n/format';
 import { PlotlyChart } from './PlotlyChart';
 import { THEMES, type ThemeName } from '../theme/tokens';
@@ -21,6 +21,7 @@ import { RunFormCard, ZoneValue } from './exercise/RunFormCard';
 import { fmtBalance } from '../lib/formReview';
 import './exercise/exercise.css';
 import { AiCoachCard } from '../features/ai/AiCoachCard';
+import { ScreeningBanner } from './ScreeningForm';
 
 // three.js lives in its own lazy chunk.
 const PulseTrack3D = lazy(() => import('./exercise/three/PulseTrack3D'));
@@ -516,26 +517,128 @@ function WorkoutCard({ data, selectedId, onSelect }: {
   );
 }
 
-// ── Efficiency ───────────────────────────────────────────────────────────────
+// ── Pace at reference HR ─────────────────────────────────────────────────────
+
+type EffRow = { kind: 'est'; s: EfficiencySession } | { kind: 'test'; t: EfficiencyTest };
+
+/** Pace axis ticks every 15 s (30 s over wide ranges) covering `paces`. */
+function paceTicks(paces: number[]) {
+  const lo = Math.min(...paces), hi = Math.max(...paces);
+  const step = hi - lo > 150 ? 30 : 15;
+  const vals: number[] = [];
+  for (let v = Math.floor(lo / step) * step; v <= Math.ceil(hi / step) * step; v += step) vals.push(v);
+  return { tickvals: vals, ticktext: vals.map((v) => fmtPace(v)) };
+}
 
 function EfficiencyCard({ data, theme }: { data: ExerciseDashboard; theme: ThemeName }) {
   const { t: tr } = useTranslation();
   const t = THEMES[theme];
+  const qc = useQueryClient();
+  const eff = data.efficiency;
+  const ref = eff.ref_hr;
   const cap = data.easy_hr[1];
-  // Only runs with both pace and HR can be compared.
-  const pts = data.efficiency.filter(
-    (p): p is EfficiencyPoint & { pace_sec_per_km: number; avg_hr: number } => p.pace_sec_per_km != null && p.avg_hr != null,
-  );
+  const ok = eff.state === 'ok';
+  const est = eff.sessions.filter((s): s is EfficiencySession & { pace_sec_per_km: number } => s.pace_sec_per_km != null);
+  const tests = eff.tests.filter((x): x is EfficiencyTest & { pace_sec_per_km: number } => x.pace_sec_per_km != null);
+  const base = est[0];
   const [view, setView] = useState<'3d' | 'graph'>('3d');
   const [noGL, setNoGL] = useState(false);
   const show3d = view === '3d' && !noGL;
+
+  const tag = useMutation({
+    mutationFn: ({ id, strength }: { id: string; strength: boolean | null }) => api.efficiencyTagSet(id, strength),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['exerciseDashboard'] }),
+  });
+  /** Flips the effective strength tag; matching the automatic rule clears the override. */
+  const toggleStrength = (s: EfficiencySession) => {
+    const next = !s.strength_same_day;
+    tag.mutate({ id: s.activity_id, strength: next === s.strength_auto ? null : next });
+  };
+
+  const rows: EffRow[] = [
+    ...(ok ? eff.sessions.map((s) => ({ kind: 'est' as const, s })) : []),
+    ...eff.tests.map((x) => ({ kind: 'test' as const, t: x })),
+  ].sort((a, b) => (b.kind === 'est' ? b.s.date : b.t.date).localeCompare(a.kind === 'est' ? a.s.date : a.t.date));
+
+  const vsFirst = (s: EfficiencySession) => {
+    if (s.pace_sec_per_km == null || !base) return { text: '—', color: undefined, label: undefined };
+    if (s.activity_id === base.activity_id) return { text: tr('form.track.base'), color: 'var(--text-muted)', label: tr('form.track.baseLabel') };
+    const d = s.pace_sec_per_km - base.pace_sec_per_km;
+    if (d === 0) return { text: tr('form.track.same'), color: 'var(--text-muted)', label: tr('form.track.sameLabel') };
+    const amount = fmtPace(Math.abs(d));
+    return d < 0
+      ? { text: `−${amount}`, color: 'var(--good)', label: tr('form.track.faster', { d: amount }) }
+      : { text: `+${amount}`, color: 'var(--bad)', label: tr('form.track.slower', { d: amount }) };
+  };
+
+  const table = rows.length > 0 && (
+    <table className="ex-table r3d-lanes">
+      <caption className="r3d-sr">{tr('form.track.tableCaption')}</caption>
+      <thead>
+        <tr>
+          <th className="l">{tr('form.track.col.date')}</th>
+          <th>{tr('form.track.col.pace', { hr: ref })}</th>
+          <th>{tr('form.track.col.vsFirst')}</th>
+          <th>{tr('form.track.col.interval')}</th>
+          <th className="l">{tr('form.track.col.tags')}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r) => {
+          if (r.kind === 'test') {
+            return (
+              <tr key={`test-${r.t.activity_id}`}>
+                <td className="l">{fmtDayMonth(r.t.date)}</td>
+                <td><b>{fmtPace(r.t.pace_sec_per_km)}</b></td>
+                <td>—</td>
+                <td>—</td>
+                <td className="l">
+                  <span className="chip-row" style={{ gap: 4 }}>
+                    <span className="badge" style={{ color: 'var(--brand)', borderColor: 'var(--brand)' }}>{tr('form.track.tag.test')}</span>
+                    <span className="muted">{tr('form.track.tag.testMeasured', { hr: r.t.avg_hr ?? '—' })}</span>
+                  </span>
+                </td>
+              </tr>
+            );
+          }
+          const s = r.s;
+          const vs = vsFirst(s);
+          return (
+            <tr key={s.activity_id} style={s.strength_same_day || s.low_readiness ? { color: 'var(--text-muted)' } : undefined}>
+              <td className="l">{fmtDayMonth(s.date)}</td>
+              <td>{fmtPace(s.pace_sec_per_km)}</td>
+              <td style={{ color: vs.color }} aria-label={vs.label}>{vs.text}</td>
+              <td>{s.interval_min == null ? '—' : `${s.interval_min}′`}</td>
+              <td className="l">
+                <span className="chip-row" style={{ gap: 4 }}>
+                  <button
+                    type="button"
+                    className={`preset-btn${s.strength_same_day ? ' active' : ''}`}
+                    aria-pressed={s.strength_same_day}
+                    disabled={tag.isPending}
+                    title={tr('form.track.tag.strengthHint')}
+                    onClick={() => toggleStrength(s)}
+                  >
+                    {tr('form.track.tag.strength')}
+                    {s.strength_override != null && ` · ${tr('form.track.tag.manual')}`}
+                  </button>
+                  {s.low_readiness && <span className="chip">{tr('form.track.tag.lowReadiness')}</span>}
+                </span>
+              </td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
+
   return (
     <div className="chart-card reveal" style={vars({ '--i': 4 })}>
       <CardHeader
         icon={<TrendingDown size={18} color="var(--text-muted)" />}
-        title={tr('today.eff.title')}
-        subtitle={tr('today.eff.subtitle')}
-        right={pts.length > 0 && !noGL && (
+        title={tr('form.track.title', { hr: ref })}
+        subtitle={tr('form.track.subtitle', { hr: ref })}
+        right={ok && est.length > 0 && !noGL && (
           <div className="r3d-view" role="group" aria-label={tr('today.eff.viewGroup')}>
             {([['3d', tr('today.eff.view3d')], ['graph', tr('today.eff.viewGraph')]] as const).map(([k, label]) => (
               <button key={k} type="button" className={`preset-btn${view === k ? ' active' : ''}`} aria-pressed={view === k} onClick={() => setView(k)}>
@@ -545,53 +648,74 @@ function EfficiencyCard({ data, theme }: { data: ExerciseDashboard; theme: Theme
           </div>
         )}
       />
-      {pts.length === 0 ? (
-        <Empty>{tr('today.eff.empty')}</Empty>
-      ) : show3d ? (
-        <Suspense fallback={<div className="skeleton r3d-skel r3d-stage--track" aria-label={tr('form.card.loading3d')} />}>
-          <PulseTrack3D points={pts} cap={cap} theme={theme} onUnavailable={() => setNoGL(true)} />
-        </Suspense>
+      {!ok || est.length === 0 ? (
+        <Empty>{tr('form.track.notEnough', { n: eff.qualifying_sessions, min: eff.min_sessions })}</Empty>
       ) : (
         <>
-        {noGL && <p className="r3d-nogl">{tr('form.track.noGL')}</p>}
-        <PlotlyChart
-          theme={theme}
-          height={280}
-          data={[
-            {
-              type: 'scatter',
-              mode: 'lines+markers+text',
-              name: tr('today.eff.trace'),
-              x: pts.map((p) => p.date),
-              y: pts.map((p) => Math.round(p.avg_hr)),
-              text: pts.map((p) => fmtPace(p.pace_sec_per_km)),
-              customdata: pts.map((p) => fmtPace(p.pace_sec_per_km)),
-              textposition: 'top center',
-              textfont: { size: 10, color: t.textMuted },
-              line: { color: t.brand, width: 1, dash: 'dot' },
-              marker: { size: 9, color: pts.map((p) => (p.avg_hr > cap ? t.warn : t.brand)) },
-              hovertemplate: `%{x}<br>HR %{y} bpm<br>${tr('form.trend.hoverPace', { pace: '%{customdata}' })}<extra></extra>`,
-            },
-          ]}
-          layout={{
-            hovermode: 'closest',
-            showlegend: false,
-            yaxis: {
-              gridcolor: t.grid,
-              tickfont: { size: 10, color: t.textMuted },
-              title: { text: 'bpm', font: { size: 10 } },
-              rangemode: 'normal',
-            },
-            shapes: [
-              { type: 'line', xref: 'paper', x0: 0, x1: 1, y0: cap, y1: cap, line: { color: t.textMuted, width: 1.5, dash: 'dash' } },
-            ],
-            annotations: [
-              { xref: 'paper', x: 1, y: cap, yanchor: 'bottom', xanchor: 'right', text: tr('today.cap', { cap }), showarrow: false, font: { size: 10, color: t.textMuted } },
-            ],
-          }}
-        />
+          <p className="chart-subtitle" style={{ marginBottom: 4 }}>
+            {eff.trend_pace_sec_per_km != null
+              ? <>{tr('form.track.trend', { n: eff.trend_sessions })} <b className="num">{fmtPaceUnit(eff.trend_pace_sec_per_km)}</b></>
+              : tr('form.track.trendNone')}
+          </p>
+          <p className="r3d-note" style={{ marginBottom: 8 }}>{tr('form.track.estimateNote')}</p>
+          {show3d ? (
+            <Suspense fallback={<div className="skeleton r3d-skel r3d-stage--track" aria-label={tr('form.card.loading3d')} />}>
+              <PulseTrack3D lanes={est} refHr={ref} cap={cap} theme={theme} onUnavailable={() => setNoGL(true)} />
+            </Suspense>
+          ) : (
+            <>
+              {noGL && <p className="r3d-nogl">{tr('form.track.noGL')}</p>}
+              <PlotlyChart
+                theme={theme}
+                height={280}
+                data={[
+                  {
+                    type: 'scatter',
+                    mode: 'lines+markers',
+                    name: tr('form.track.trace', { hr: ref }),
+                    x: est.map((s) => s.date),
+                    y: est.map((s) => s.pace_sec_per_km),
+                    customdata: est.map((s) => fmtPace(s.pace_sec_per_km)),
+                    line: { color: t.brand, width: 1, dash: 'dot' },
+                    marker: { size: 9, color: t.brand, symbol: est.map((s) => (s.strength_same_day || s.low_readiness ? 'circle-open' : 'circle')) },
+                    hovertemplate: `%{x}<br>${tr('form.trend.hoverPace', { pace: '%{customdata}' })}<extra></extra>`,
+                  },
+                  {
+                    type: 'scatter',
+                    mode: 'markers',
+                    name: tr('form.track.tag.test'),
+                    x: tests.map((x) => x.date),
+                    y: tests.map((x) => x.pace_sec_per_km),
+                    customdata: tests.map((x) => fmtPace(x.pace_sec_per_km)),
+                    marker: { size: 11, color: t.good, symbol: 'diamond' },
+                    hovertemplate: `%{x}<br>${tr('form.track.tag.test')} · ${tr('form.trend.hoverPace', { pace: '%{customdata}' })}<extra></extra>`,
+                  },
+                ]}
+                layout={{
+                  hovermode: 'closest',
+                  showlegend: false,
+                  yaxis: {
+                    gridcolor: t.grid,
+                    tickfont: { size: 10, color: t.textMuted },
+                    title: { text: unit('perKm'), font: { size: 10 } },
+                    autorange: 'reversed', // faster (lower) pace on top
+                    ...paceTicks([...est, ...tests].map((x) => x.pace_sec_per_km)),
+                  },
+                  shapes: eff.trend_pace_sec_per_km == null ? [] : [
+                    { type: 'line', xref: 'paper', x0: 0, x1: 1, y0: eff.trend_pace_sec_per_km, y1: eff.trend_pace_sec_per_km, line: { color: t.textMuted, width: 1.5, dash: 'dash' } },
+                  ],
+                  annotations: eff.trend_pace_sec_per_km == null ? [] : [
+                    { xref: 'paper', x: 1, y: eff.trend_pace_sec_per_km, yanchor: 'bottom', xanchor: 'right', text: tr('form.track.trendLine', { pace: fmtPace(eff.trend_pace_sec_per_km) }), showarrow: false, font: { size: 10, color: t.textMuted } },
+                  ],
+                }}
+              />
+            </>
+          )}
         </>
       )}
+      {table}
+      {tag.isError && <p className="r3d-note" role="alert" style={{ color: 'var(--bad)' }}>{tr('form.track.tagError', { error: errorText(tag.error) })}</p>}
+      {rows.length > 0 && <p className="r3d-note">{tr('form.track.note')}</p>}
     </div>
   );
 }
@@ -869,6 +993,7 @@ export function ExerciseTab({ theme, onOpenSettings }: { theme: ThemeName; onOpe
   return (
     <div className="ex-stack">
       <SyncBar />
+      <ScreeningBanner onOpen={onOpenSettings} />
       {isLoading && <LoadingSkeleton />}
       {isError && (
         <div className="chart-card" role="alert" style={{ color: 'var(--bad)' }}>{t('today.loadError', { error: errorText(error) })}</div>

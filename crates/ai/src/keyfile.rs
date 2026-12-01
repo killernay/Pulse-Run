@@ -1,6 +1,6 @@
-//! The OpenRouter API key, stored like the Garmin tokens: a file in the app data dir, with
-//! mode 0600 (owner read/write only) on macOS and Linux; on Windows the per-user app data dir's
-//! ACL protects it. The key is never logged.
+//! API keys, stored like the Garmin tokens: one file per provider in the app data dir
+//! (`openrouter_key`, [`CUSTOM_KEY_FILE`]), with mode 0600 (owner read/write only) on macOS
+//! and Linux; on Windows the per-user app data dir's ACL protects it. Keys are never logged.
 //!
 //! It used to live in the macOS Keychain. An unsigned (ad-hoc signed) app gets a new code
 //! signature on every build, so macOS asked for the login password on every launch;
@@ -11,6 +11,9 @@ use std::io::Write;
 use std::path::Path;
 
 use crate::{Error, Result};
+
+/// File name of the custom (OpenAI-compatible) provider's key, next to `openrouter_key`.
+pub const CUSTOM_KEY_FILE: &str = "custom_ai_key";
 
 /// The legacy Keychain item (service, account).
 #[cfg(target_os = "macos")]

@@ -1,7 +1,7 @@
 //! Coach flows against a local fake OpenRouter (wiremock). No request leaves 127.0.0.1.
 
 use ai::Lang;
-use ai::client::{ChatRequest, JsonSchema, Message, OpenRouter, chat_body, http_client};
+use ai::client::{AiClient, ChatRequest, JsonSchema, Message, Provider, chat_body, http_client};
 use ai::coach::{ask, propose, weekly_review};
 use ai::context::build;
 use ai::guard::{EMERGENCY_TH, REFUSAL_EN, REFUSAL_TH};
@@ -41,9 +41,9 @@ fn zdr() -> impl wiremock::Match {
     body_partial_json(json!({ "provider": { "zdr": true, "data_collection": "deny" } }))
 }
 
-async fn server() -> (MockServer, OpenRouter) {
+async fn server() -> (MockServer, AiClient) {
     let server = MockServer::start().await;
-    let client = OpenRouter::with_base(http_client(), &server.uri(), KEY);
+    let client = AiClient::openrouter_at(http_client(), &server.uri(), KEY);
     (server, client)
 }
 
@@ -62,12 +62,15 @@ fn request_body_always_has_zdr_and_max_tokens() {
             schema: json!({"type": "object"}),
         }),
     ] {
-        let body = chat_body(&ChatRequest {
-            model: MODEL.into(),
-            messages: vec![Message::user("hi")],
-            max_tokens: 42,
-            schema: schema.clone(),
-        });
+        let body = chat_body(
+            &ChatRequest {
+                model: MODEL.into(),
+                messages: vec![Message::user("hi")],
+                max_tokens: 42,
+                schema: schema.clone(),
+            },
+            Provider::OpenRouter,
+        );
         assert_eq!(body["provider"]["zdr"], json!(true));
         assert_eq!(body["provider"]["data_collection"], json!("deny"));
         assert_eq!(body["max_tokens"], json!(42));

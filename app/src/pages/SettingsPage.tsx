@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { FileHeart, FlaskConical, Link2, Moon, Sun, Unlink, UserRound, Info, Upload } from 'lucide-react';
+import { ClipboardCheck, FileHeart, FlaskConical, Link2, Moon, Sun, Unlink, UserRound, Info, Upload } from 'lucide-react';
 import NOTICE from '../../../NOTICE?raw';
 import { api, errorText, isTauri, pickFile, type GarminConnection, type ImportCounts } from '../api';
 import { GarminConnect } from '../components/GarminConnect';
 import { ProfileForm } from '../components/ProfileForm';
+import { SCREENING_KEY, ScreeningForm, ScreeningResult } from '../components/ScreeningForm';
+import { localToday } from '../components/TrainingTab';
 import { CardHeader } from '../components/exercise/shared';
 import { useTheme } from '../theme/theme';
 import { AiSettingsSection } from '../features/ai/AiSettingsSection';
@@ -87,6 +89,94 @@ function ProfileSection() {
       {isLoading && <div className="skeleton" style={{ height: 320 }} aria-busy="true" aria-label={t('settings.profile.loading')} />}
       {/* Keyed so a background refresh re-seeds the form fields. */}
       {data && <ProfileForm key={JSON.stringify(data)} initial={data} submitLabel={t('settings.profile.save')} />}
+    </section>
+  );
+}
+
+function ClearanceRow() {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const { data } = useQuery({ queryKey: SCREENING_KEY, queryFn: api.screeningStatus });
+  const [checked, setChecked] = useState(false);
+  const [day, setDay] = useState(localToday);
+  const save = useMutation({
+    mutationFn: api.screeningRecordClearance,
+    onSuccess: (u) => {
+      qc.setQueryData(SCREENING_KEY, u.status);
+      qc.invalidateQueries({ queryKey: ['plan'] });
+      setChecked(false);
+    },
+  });
+  const c = data?.clearance;
+  const future = day > localToday();
+  return (
+    <div className="settings-row" style={{ alignItems: 'flex-start' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0, flex: 1 }}>
+        <div className={c ? (c.valid ? 'status-good' : 'status-warn') : 'muted'}>
+          {!c
+            ? t('screening.settings.clearanceNone')
+            : c.symptoms_changed
+              ? t('screening.settings.clearanceChanged', { date: fmtDate(c.day) })
+              : c.expired
+                ? t('screening.settings.clearanceExpired', { date: fmtDate(c.day), until: fmtDate(c.expires) })
+                : t('screening.settings.clearanceOn', { date: fmtDate(c.day), until: fmtDate(c.expires) })}
+        </div>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+          <input type="checkbox" style={{ accentColor: 'var(--brand)' }} checked={checked} onChange={(e) => setChecked(e.target.checked)} />
+          <span className="field-label">{t('screening.settings.clearance')}</span>
+        </label>
+        {checked && (
+          <div className="field" style={{ maxWidth: 240 }}>
+            <label className="field-label" htmlFor="set-clearance-day">{t('screening.settings.clearanceDate')}</label>
+            <input id="set-clearance-day" className="form-input" type="date" max={localToday()} value={day} aria-invalid={future} onChange={(e) => setDay(e.target.value)} />
+            {future && <span className="field-help status-bad">{t('screening.settings.clearanceFuture')}</span>}
+          </div>
+        )}
+        <div aria-live="polite">
+          {save.isSuccess && <span className="status-good">{t('screening.settings.clearanceSaved')}</span>}
+          {save.isError && <span className="status-bad">{errorText(save.error)}</span>}
+        </div>
+      </div>
+      <button type="button" className="btn" disabled={!checked || !day || future || save.isPending} aria-busy={save.isPending} onClick={() => save.mutate(day)}>
+        {t('screening.settings.clearanceSave')}
+      </button>
+    </div>
+  );
+}
+
+function ScreeningSection() {
+  const { t } = useTranslation();
+  const { data, isError, error } = useQuery({ queryKey: SCREENING_KEY, queryFn: api.screeningStatus });
+  const [mode, setMode] = useState<'closed' | 'redo' | 'symptom'>('closed');
+  const latest = data?.latest;
+  return (
+    <section className="chart-card" aria-labelledby="set-screening">
+      <CardHeader icon={<ClipboardCheck size={18} color="var(--text-muted)" />} title={t('screening.title')} subtitle={t('screening.settings.subtitle')} />
+      {isError && <p className="notice notice-bad" role="alert">{errorText(error)}</p>}
+      <div className="settings-row">
+        <div>
+          <div id="set-screening" className="field-label">
+            {latest ? t('screening.settings.last', { date: fmtDate(latest.day) }) : t('screening.settings.never')}
+          </div>
+          {data?.next_due && <div className="field-help">{t('screening.settings.nextDue', { date: fmtDate(data.next_due) })}</div>}
+          {data?.decision.rescreen && <div className="status-warn">{t(`screening.banner.${data.decision.rescreen}`)}</div>}
+        </div>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button type="button" className="btn" aria-expanded={mode === 'redo'} onClick={() => setMode(mode === 'redo' ? 'closed' : 'redo')}>
+            {latest ? t('screening.settings.redo') : t('screening.settings.start')}
+          </button>
+          {latest && (
+            <button type="button" className="btn" aria-expanded={mode === 'symptom'} onClick={() => setMode(mode === 'symptom' ? 'closed' : 'symptom')}>
+              {t('screening.settings.newSymptom')}
+            </button>
+          )}
+        </div>
+      </div>
+      {mode === 'closed' && data && <ScreeningResult status={data} />}
+      {mode !== 'closed' && (
+        <ScreeningForm key={mode} initial={latest?.answers} newSymptom={mode === 'symptom'} />
+      )}
+      <ClearanceRow />
     </section>
   );
 }
@@ -222,6 +312,7 @@ export function SettingsPage() {
     <>
       <GarminSection />
       <ProfileSection />
+      <ScreeningSection />
       <ImportSection />
       <AiSettingsSection />
       <AppearanceSection />

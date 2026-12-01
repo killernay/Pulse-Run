@@ -5,7 +5,7 @@ use std::sync::Mutex;
 
 use chrono::NaiveDate;
 use garmin::Client;
-use pulse_core::plan::{CalendarItem, GarminWorkout, Plan, WorkoutRef, plan_sync_diff};
+use pulse_core::plan::{CalendarItem, GarminWorkout, WorkoutRef, plan_sync_diff};
 use serde::Serialize;
 use serde_json::Value;
 use store::Store;
@@ -69,7 +69,8 @@ fn calendar_workouts(month: &Value) -> Vec<CalendarItem> {
         .collect()
 }
 
-/// Makes the Garmin calendar match the stored plan ([`Plan::load`]): runs
+/// Makes the Garmin calendar match the stored plan as trained today
+/// ([`pulse_core::screening::training_plan`]: no strides unless the Screening allows them): runs
 /// [`plan_sync_diff`] and executes its actions in order (replace and upload, unschedule,
 /// schedule). Each template's Garmin id and uploaded description are recorded in the store
 /// as soon as it is known, so a push that fails halfway keeps what it did.
@@ -79,7 +80,8 @@ pub async fn push_plan(client: &Client, store: &Mutex<Store>) -> Result<PushCoun
     if !client.tokens().await.has_session() {
         return Err(Error::NeedsLogin("pushing the plan"));
     }
-    let plan = Plan::load(&lock(store))?;
+    let today = chrono::Local::now().date_naive();
+    let plan = pulse_core::screening::training_plan(&lock(store), today)?;
     if plan.days.is_empty() {
         return Ok(PushCounts::default());
     }

@@ -98,7 +98,7 @@ export function ProposalDiff({ outcome, onDone }: {
         </button>
       </div>
       {apply.isError && <p className="status-bad" role="alert">{errorText(apply.error, aiErrors())}</p>}
-      <p className="ai-meta">{fmtMeta(outcome.model, outcome.cost_usd)}</p>
+      <p className="ai-meta">{fmtMeta(outcome.model, outcome.cost_usd, outcome.tokens)}</p>
     </div>
   );
 }

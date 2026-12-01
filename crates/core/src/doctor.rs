@@ -488,6 +488,8 @@ pub struct DoctorReport {
     pub questions: Vec<String>,
     pub lab_results: Option<LabSummary>,
     pub labs_to_discuss: Vec<LabToDiscuss>,
+    /// Pre-exercise screening: latest answers, outcome and Clearance; `None` before any.
+    pub screening: Option<crate::screening::Status>,
 }
 
 /// Builds the report for the `days` days ending `end`.
@@ -760,5 +762,6 @@ pub fn report(store: &Store, end: NaiveDate, days: u32) -> Result<DoctorReport> 
         questions,
         lab_results: labs,
         labs_to_discuss,
+        screening: crate::screening::report_section(store, end)?,
     })
 }

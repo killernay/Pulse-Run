@@ -1,20 +1,34 @@
-//! OpenRouter (OpenAI-compatible) client: chat completions, key check, ZDR endpoint list.
+//! OpenAI-compatible chat client for OpenRouter and for a user-chosen ("custom") endpoint:
+//! chat completions, OpenRouter's key check and ZDR endpoint list, and a custom endpoint's
+//! `/models` list.
 
 use std::time::Duration;
 
-use reqwest::StatusCode;
 use reqwest::header::CONTENT_TYPE;
+use reqwest::{StatusCode, Url};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::{Error, Result};
 
-/// The HTTP client type shared by every OpenRouter call (see [`http_client`]).
+/// The HTTP client type shared by every AI call (see [`http_client`]).
 pub use reqwest::Client as HttpClient;
 
 /// Production API root.
 pub const BASE_URL: &str = "https://openrouter.ai/api/v1";
 const TIMEOUT: Duration = Duration::from_secs(90);
+
+/// Who serves the coach's requests.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Provider {
+    /// OpenRouter, with Zero Data Retention routing and USD costs.
+    #[default]
+    OpenRouter,
+    /// Any OpenAI-compatible endpoint the user configured (base URL + key + model). Its data
+    /// terms are the user's responsibility; the app reports token counts, not costs.
+    Custom,
+}
 
 /// One chat message (`system`, `user` or `assistant`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -60,22 +74,27 @@ pub struct ChatRequest {
     pub schema: Option<JsonSchema>,
 }
 
-/// The request body for `POST /chat/completions`. Every body routes only to Zero Data
-/// Retention endpoints (`provider.zdr`), denies providers that collect data, and carries
-/// `max_tokens`. With a schema it also requires providers that support `response_format`.
-/// No sampling parameters are sent: newer Claude models (e.g. Opus/Sonnet 5.5) reject
-/// `temperature`, and with `require_parameters` that removes every endpoint.
-pub fn chat_body(req: &ChatRequest) -> Value {
+/// The request body for `POST /chat/completions`, always with `max_tokens` and, with a
+/// schema, a strict `json_schema` `response_format`.
+///
+/// For OpenRouter every body routes only to Zero Data Retention endpoints (`provider.zdr`)
+/// and denies providers that collect data; with a schema it also requires providers that
+/// support `response_format`. A custom endpoint never gets the OpenRouter-only `provider`
+/// object. No sampling parameters are sent: newer Claude models (e.g. Opus/Sonnet 5.5)
+/// reject `temperature`, and with `require_parameters` that removes every endpoint.
+pub fn chat_body(req: &ChatRequest, provider: Provider) -> Value {
     let mut body = json!({
         "model": req.model,
         "messages": req.messages,
         "max_tokens": req.max_tokens,
-        "provider": {
+    });
+    if provider == Provider::OpenRouter {
+        body["provider"] = json!({
             "zdr": true,
             "data_collection": "deny",
             "require_parameters": req.schema.is_some(),
-        },
-    });
+        });
+    }
     if let Some(s) = &req.schema {
         body["response_format"] = json!({
             "type": "json_schema",
@@ -85,18 +104,66 @@ pub fn chat_body(req: &ChatRequest) -> Value {
     body
 }
 
+/// The custom-endpoint retry body after the endpoint rejected `json_schema`: plain JSON
+/// mode (`{"type": "json_object"}`), with the schema spelled out in the system message
+/// because JSON mode does not carry it. The caller still validates the answer.
+pub fn json_object_body(req: &ChatRequest) -> Value {
+    let mut messages = req.messages.clone();
+    if let Some(s) = &req.schema {
+        let rule = format!(
+            "Reply with exactly one JSON object and nothing else. It must match this JSON schema:\n{}",
+            s.schema
+        );
+        match messages.first_mut() {
+            Some(m) if m.role == "system" => m.content = format!("{}\n\n{rule}", m.content),
+            _ => messages.insert(0, Message::system(rule)),
+        }
+    }
+    let mut body = chat_body(
+        &ChatRequest {
+            messages,
+            schema: None,
+            ..req.clone()
+        },
+        Provider::Custom,
+    );
+    body["response_format"] = json!({ "type": "json_object" });
+    body
+}
+
+/// Token counts of one answer (from `usage`, when the endpoint reports them).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct TokenUsage {
+    pub prompt: Option<u64>,
+    pub completion: Option<u64>,
+}
+
 /// One completed answer.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct ChatOutput {
     pub text: String,
-    /// The model that actually answered (OpenRouter echoes it).
+    /// The model that actually answered (as echoed by the endpoint).
     pub model: String,
-    /// Cost in USD (OpenRouter credits) from `usage.cost`, when reported.
+    /// Who answered.
+    pub provider: Provider,
+    /// Cost in USD (OpenRouter credits) from `usage.cost`, when reported. Always `None`
+    /// for a custom endpoint.
     pub cost_usd: Option<f64>,
     pub prompt_tokens: Option<u64>,
     pub completion_tokens: Option<u64>,
     /// `finish_reason` of the first choice (`stop`, `length`, …).
     pub finish_reason: Option<String>,
+}
+
+impl ChatOutput {
+    /// What the UI shows instead of a cost: token counts for a custom endpoint (`None` for
+    /// OpenRouter, which reports USD).
+    pub fn tokens(&self) -> Option<TokenUsage> {
+        (self.provider == Provider::Custom).then_some(TokenUsage {
+            prompt: self.prompt_tokens,
+            completion: self.completion_tokens,
+        })
+    }
 }
 
 /// `GET /key` answer (only the fields the UI shows).
@@ -111,7 +178,7 @@ pub struct KeyInfo {
     pub is_free_tier: Option<bool>,
 }
 
-/// HTTP client shared by every OpenRouter call.
+/// HTTP client shared by every AI call.
 pub fn http_client() -> reqwest::Client {
     reqwest::Client::builder()
         .timeout(TIMEOUT)
@@ -119,38 +186,80 @@ pub fn http_client() -> reqwest::Client {
         .unwrap_or_else(|_| reqwest::Client::new())
 }
 
-/// An OpenRouter API client bound to one key. The key is only ever sent as a bearer token;
-/// it is never logged or included in errors.
+/// Hosts that may use plain `http://`: the endpoint runs on this machine (e.g. 9router).
+const LOOPBACK_HOSTS: &[&str] = &["localhost", "127.0.0.1", "[::1]"];
+
+/// Checks a custom endpoint's base URL and returns it normalized (no trailing `/`).
+/// `https://` is required, except `localhost`, `127.0.0.1` and `[::1]`, which may use
+/// `http://`. Credentials, queries and fragments are refused.
+pub fn custom_base_url(input: &str) -> Result<String> {
+    let bad = |why: &str| Error::Invalid(format!("base URL: {why}"));
+    let url = Url::parse(input.trim()).map_err(|_| bad("not a URL"))?;
+    let host = url.host_str().filter(|h| !h.is_empty()).ok_or_else(|| bad("no host"))?;
+    match url.scheme() {
+        "https" => {}
+        "http" if LOOPBACK_HOSTS.contains(&host) => {}
+        "http" => return Err(bad("https:// is required (http:// only for localhost)")),
+        _ => return Err(bad("must start with https://")),
+    }
+    if !url.username().is_empty() || url.password().is_some() {
+        return Err(bad("must not contain a user name or password"));
+    }
+    if url.query().is_some() || url.fragment().is_some() {
+        return Err(bad("must not contain ? or #"));
+    }
+    Ok(url.as_str().trim_end_matches('/').to_owned())
+}
+
+/// An AI API client bound to one endpoint and key. The key is only ever sent as a bearer
+/// token; it is never logged or included in errors.
 #[derive(Clone)]
-pub struct OpenRouter {
+pub struct AiClient {
     http: reqwest::Client,
     base: String,
     key: String,
+    provider: Provider,
 }
 
-impl std::fmt::Debug for OpenRouter {
+impl std::fmt::Debug for AiClient {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("OpenRouter")
+        f.debug_struct("AiClient")
+            .field("provider", &self.provider)
             .field("base", &self.base)
             .finish_non_exhaustive()
     }
 }
 
-impl OpenRouter {
-    pub fn new(http: reqwest::Client, key: impl Into<String>) -> Self {
-        Self::with_base(http, BASE_URL, key)
+impl AiClient {
+    /// OpenRouter at its production root.
+    pub fn openrouter(http: reqwest::Client, key: impl Into<String>) -> Self {
+        Self::openrouter_at(http, BASE_URL, key)
     }
 
-    /// A client for another API root (tests point this at a local mock).
-    pub fn with_base(http: reqwest::Client, base: &str, key: impl Into<String>) -> Self {
+    /// OpenRouter at another API root (tests point this at a local mock).
+    pub fn openrouter_at(http: reqwest::Client, base: &str, key: impl Into<String>) -> Self {
+        Self::build(http, base, key, Provider::OpenRouter)
+    }
+
+    /// A custom OpenAI-compatible endpoint; `base` should come from [`custom_base_url`].
+    pub fn custom(http: reqwest::Client, base: &str, key: impl Into<String>) -> Self {
+        Self::build(http, base, key, Provider::Custom)
+    }
+
+    fn build(http: reqwest::Client, base: &str, key: impl Into<String>, provider: Provider) -> Self {
         Self {
             http,
             base: base.trim_end_matches('/').to_owned(),
             key: key.into(),
+            provider,
         }
     }
 
-    /// Validates the key (`GET /key`).
+    pub fn provider(&self) -> Provider {
+        self.provider
+    }
+
+    /// Validates an OpenRouter key (`GET /key`).
     pub async fn key_info(&self) -> Result<KeyInfo> {
         let resp = self
             .http
@@ -165,23 +274,60 @@ impl OpenRouter {
         )
     }
 
-    /// `POST /chat/completions` with [`chat_body`].
+    /// `POST /chat/completions` with [`chat_body`]. When a custom endpoint rejects the
+    /// `json_schema` request with an HTTP 4xx, it is retried once with
+    /// [`json_object_body`].
     pub async fn chat(&self, req: &ChatRequest) -> Result<ChatOutput> {
-        let body = serde_json::to_vec(&chat_body(req))?;
+        let v = match self.post_chat(&chat_body(req, self.provider)).await {
+            Err(Error::Api { status: 400..=499, .. } | Error::NoEndpoint(_))
+                if self.provider == Provider::Custom && req.schema.is_some() =>
+            {
+                self.post_chat(&json_object_body(req)).await?
+            }
+            r => r?,
+        };
+        parse_chat(&v, &req.model, self.provider)
+    }
+
+    async fn post_chat(&self, body: &Value) -> Result<Value> {
         let resp = self
             .http
             .post(format!("{}/chat/completions", self.base))
             .bearer_auth(&self.key)
             .header(CONTENT_TYPE, "application/json")
-            .body(body)
+            .body(serde_json::to_vec(body)?)
             .send()
             .await?;
-        parse_chat(&read_json(resp).await?, &req.model)
+        read_json(resp).await
     }
 
     /// `GET /endpoints/zdr` (raw rows; see [`crate::models::from_zdr_endpoints`]).
     pub async fn zdr_endpoints(&self) -> Result<Value> {
         zdr_endpoints(&self.http, &self.base, Some(&self.key)).await
+    }
+
+    /// `GET /models`: the endpoint's model ids, sorted and deduplicated.
+    pub async fn model_ids(&self) -> Result<Vec<String>> {
+        let resp = self
+            .http
+            .get(format!("{}/models", self.base))
+            .bearer_auth(&self.key)
+            .send()
+            .await?;
+        let v = read_json(resp).await?;
+        let mut ids: Vec<String> = v
+            .get("data")
+            .and_then(Value::as_array)
+            .map_or(&[][..], Vec::as_slice)
+            .iter()
+            .filter_map(|m| m.get("id").and_then(Value::as_str))
+            .map(str::trim)
+            .filter(|id| !id.is_empty())
+            .map(str::to_owned)
+            .collect();
+        ids.sort();
+        ids.dedup();
+        Ok(ids)
     }
 }
 
@@ -194,7 +340,7 @@ pub async fn zdr_endpoints(http: &reqwest::Client, base: &str, key: Option<&str>
     read_json(req.send().await?).await
 }
 
-/// Maps HTTP status and OpenRouter `{"error": {...}}` bodies to [`Error`].
+/// Maps HTTP status and OpenAI-style `{"error": {...}}` bodies to [`Error`].
 async fn read_json(resp: reqwest::Response) -> Result<Value> {
     let status = resp.status();
     let bytes = resp.bytes().await?;
@@ -235,7 +381,7 @@ async fn read_json(resp: reqwest::Response) -> Result<Value> {
     })
 }
 
-fn parse_chat(v: &Value, requested_model: &str) -> Result<ChatOutput> {
+fn parse_chat(v: &Value, requested_model: &str, provider: Provider) -> Result<ChatOutput> {
     let choice = v
         .get("choices")
         .and_then(|c| c.get(0))
@@ -265,7 +411,11 @@ fn parse_chat(v: &Value, requested_model: &str) -> Result<ChatOutput> {
             .and_then(Value::as_str)
             .unwrap_or(requested_model)
             .to_owned(),
-        cost_usd: num("cost").and_then(Value::as_f64),
+        provider,
+        cost_usd: match provider {
+            Provider::OpenRouter => num("cost").and_then(Value::as_f64),
+            Provider::Custom => None,
+        },
         prompt_tokens: num("prompt_tokens").and_then(Value::as_u64),
         completion_tokens: num("completion_tokens").and_then(Value::as_u64),
         finish_reason,

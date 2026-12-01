@@ -5,6 +5,7 @@ import { api, canPush, errorText, type PlanDay, type WorkoutDef, type WorkoutSte
 import i18n from '../i18n';
 import { fmtDate, fmtNum, fmtSeconds, fmtWeekdayDayMonth } from '../i18n/format';
 import { Empty } from './exercise/shared';
+import { SCREENING_KEY, ScreeningBanner } from './ScreeningForm';
 
 // Runs sit on the effort ramp, rest is recovery, everything else neutral; the label (`plan.kind.*`) carries the kind.
 export const KIND_COLOR: Record<PlanDay['kind'], string> = {
@@ -125,20 +126,31 @@ export function TrainingTab({ onOpenSettings }: { onOpenSettings: () => void }) 
   const { t } = useTranslation();
   const { data, isLoading, isError, error } = useQuery({ queryKey: ['plan'], queryFn: api.planGet });
   const { data: onboarding } = useQuery({ queryKey: ['onboarding'], queryFn: api.onboardingStatus });
+  const { data: screening } = useQuery({ queryKey: SCREENING_KEY, queryFn: api.screeningStatus });
   const push = useMutation({ mutationFn: api.planPushGarmin });
 
   if (isError) return <div className="chart-card" role="alert" style={{ color: 'var(--bad)' }}>{t('plan.loadError', { error: errorText(error) })}</div>;
   if (isLoading || !data) return <div className="chart-card" aria-busy="true">{t('plan.loading')}</div>;
-  if (data.days.length === 0) return <div className="chart-card"><Empty>{t('plan.empty')}</Empty></div>;
+  if (data.days.length === 0) {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+        <ScreeningBanner onOpen={onOpenSettings} />
+        <div className="chart-card"><Empty>{t('plan.empty')}</Empty></div>
+      </div>
+    );
+  }
 
   const today = localToday();
   const { upcoming, past } = splitWeeks(data.days, today);
   const runCount = data.days.filter((d) => d.workout_key).length;
   const loggedIn = canPush(onboarding?.garmin);
+  // Off while the latest Screening forbids training.
+  const screeningBlocks = screening?.decision.push_allowed === false;
   const r = push.data;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+      <ScreeningBanner onOpen={onOpenSettings} />
       <div className="chart-card">
         <div className="chart-header">
           <div className="chart-title-group">
@@ -147,7 +159,7 @@ export function TrainingTab({ onOpenSettings }: { onOpenSettings: () => void }) 
           </div>
           <button
             className="btn-primary"
-            disabled={push.isPending}
+            disabled={push.isPending || (loggedIn && screeningBlocks)}
             aria-busy={push.isPending}
             onClick={() => (loggedIn ? push.mutate() : onOpenSettings())}
           >
@@ -178,7 +190,7 @@ export function TrainingTab({ onOpenSettings }: { onOpenSettings: () => void }) 
           </p>
         )}
         {push.isError && (
-          <p className="chart-subtitle" style={{ color: 'var(--bad)' }} role="alert">{errorText(push.error)}</p>
+          <p className="chart-subtitle" style={{ color: 'var(--bad)' }} role="alert">{errorText(push.error, { screening_blocks: t('screening.banner.blocked') })}</p>
         )}
       </div>
 

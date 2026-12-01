@@ -358,6 +358,17 @@ pub fn library() -> Vec<WorkoutDef> {
     ]
 }
 
+/// `rw5x6_strides` without the strides: used instead of it until strides are allowed
+/// ([`crate::screening`]). Not part of [`library`].
+pub fn rw5x6() -> WorkoutDef {
+    WorkoutDef::new(
+        "rw5x6",
+        "RW 5/1 x6",
+        "Run 5' easy / walk 1' x6. No strides until a doctor's OK.",
+        rw(5, 1, 6),
+    )
+}
+
 pub const STRENGTH_A: &str =
     "Strength A: chair squat 3x10, glute bridge 3x12, calf raise 3x15, dead bug 3x8/side";
 /// Full-body strength day between runs.

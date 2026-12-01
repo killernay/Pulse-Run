@@ -2,15 +2,16 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Activity, Check, Send } from 'lucide-react';
-import { api, canPush, errorText, type OnboardingStatus, type SyncStart } from '../api';
+import { api, canPush, errorText, type OnboardingStatus, type ScreeningUpdated, type SyncStart } from '../api';
 import { GarminConnect } from '../components/GarminConnect';
 import { ProfileForm } from '../components/ProfileForm';
+import { SCREENING_KEY, ScreeningForm, ScreeningResult } from '../components/ScreeningForm';
 import { KIND_COLOR, localToday } from '../components/TrainingTab';
 import { fmtWeekdayDayMonth } from '../i18n/format';
 import { LanguageSelect } from '../i18n/LanguageSelect';
 import { isSyncFailure, syncMessageText, useSyncStatus } from '../sync';
 
-const STEPS = ['garmin', 'profile', 'plan', 'sync'] as const;
+const STEPS = ['garmin', 'profile', 'screening', 'plan', 'sync'] as const;
 
 function firstStep(s: OnboardingStatus): number {
   if (s.garmin === 'none') return 0;
@@ -24,6 +25,39 @@ function StepHead({ title, sub, headingRef }: { title: string; sub: string; head
       <h2 ref={headingRef} tabIndex={-1} style={{ outline: 'none' }}>{title}</h2>
       <p className="chart-subtitle">{sub}</p>
     </div>
+  );
+}
+
+/** The Screening comes before the plan: no plan is created until a submitted Screening allows one. */
+function ScreeningStep({ onPlan, onSkipPlan, onBack, headingRef }: {
+  onPlan: () => void; onSkipPlan: () => void; onBack: () => void; headingRef: React.RefObject<HTMLHeadingElement>;
+}) {
+  const { t } = useTranslation();
+  const { data, isLoading, isError, error } = useQuery({ queryKey: SCREENING_KEY, queryFn: api.screeningStatus });
+  const [done, setDone] = useState<ScreeningUpdated | null>(null);
+  const status = done?.status ?? data;
+
+  return (
+    <section className="chart-card">
+      <StepHead headingRef={headingRef} title={t('screening.title')} sub={t('screening.sub')} />
+      {isError && <p className="notice notice-bad" role="alert">{errorText(error)}</p>}
+      {isLoading ? (
+        <div className="skeleton" style={{ height: 320 }} aria-busy="true" />
+      ) : (
+        <>
+          {!done && data?.latest && <ScreeningResult status={data} />}
+          <ScreeningForm initial={data?.latest?.answers} onDone={setDone} />
+        </>
+      )}
+      <div className="onb-actions">
+        <button type="button" className="btn-ghost" onClick={onBack}>{t('common.back')}</button>
+        {status?.latest ? (
+          <button type="button" className="btn-primary" onClick={status.decision.plan_allowed ? onPlan : onSkipPlan}>{t('common.next')}</button>
+        ) : (
+          <button type="button" className="btn-ghost" onClick={onSkipPlan}>{t('screening.later')}</button>
+        )}
+      </div>
+    </section>
   );
 }
 
@@ -161,7 +195,7 @@ function SyncStep({ onFinish, headingRef }: { onFinish: () => void; headingRef: 
   );
 }
 
-/** First-run wizard: Garmin → profile → plan → first sync. */
+/** First-run wizard: Garmin → profile → Screening → plan → first sync. */
 export function Onboarding({ status, onFinish }: { status: OnboardingStatus; onFinish: () => void }) {
   const { t } = useTranslation();
   const [step, setStep] = useState(() => firstStep(status));
@@ -232,10 +266,14 @@ export function Onboarding({ status, onFinish }: { status: OnboardingStatus; onF
         )}
 
         {step === 2 && (
-          <PlanStep headingRef={headingRef} garmin={status.garmin} onBack={() => setStep(1)} onNext={() => setStep(3)} />
+          <ScreeningStep headingRef={headingRef} onBack={() => setStep(1)} onPlan={() => setStep(3)} onSkipPlan={() => setStep(4)} />
         )}
 
-        {step === 3 && <SyncStep headingRef={headingRef} onFinish={onFinish} />}
+        {step === 3 && (
+          <PlanStep headingRef={headingRef} garmin={status.garmin} onBack={() => setStep(2)} onNext={() => setStep(4)} />
+        )}
+
+        {step === 4 && <SyncStep headingRef={headingRef} onFinish={onFinish} />}
       </div>
     </main>
   );

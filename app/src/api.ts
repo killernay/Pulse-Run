@@ -142,11 +142,44 @@ export interface WeekSummary {
   who_min: number;
 }
 
-export interface EfficiencyPoint {
+/** One Garmin run in the pace-at-reference-HR model (`pulse_core::exercise::EfficiencySession`). */
+export interface EfficiencySession {
   date: string;
   activity_id: string;
+  name: string;
+  /** Estimated pace at the reference HR; null when the fit puts it out of reach. */
+  pace_sec_per_km: number | null;
+  laps_used: number;
+  /** Median run-lap duration, whole minutes. */
+  interval_min: number | null;
+  /** Effective tag (manual override when set, else the automatic rule). */
+  strength_same_day: boolean;
+  strength_auto: boolean;
+  strength_override: boolean | null;
+  low_readiness: boolean;
+}
+
+/** A 20′ test run: measured averages, not an estimate. */
+export interface EfficiencyTest {
+  date: string;
+  activity_id: string;
+  name: string;
   pace_sec_per_km: number | null;
   avg_hr: number | null;
+}
+
+export interface Efficiency {
+  state: 'ok' | 'not_enough_data';
+  ref_hr: number;
+  slope_bpm_per_kmh: number | null;
+  qualifying_sessions: number;
+  min_sessions: number;
+  /** Oldest first; empty when not_enough_data. */
+  sessions: EfficiencySession[];
+  /** Median of the latest untagged sessions. */
+  trend_pace_sec_per_km: number | null;
+  trend_sessions: number;
+  tests: EfficiencyTest[];
 }
 
 export interface PlanAdherence {
@@ -174,7 +207,7 @@ export interface ExerciseDashboard {
   daily: DailyPoint[];
   weekly: WeekSummary[];
   workouts: ExerciseWorkout[];
-  efficiency: EfficiencyPoint[];
+  efficiency: Efficiency;
   plan: PlanAdherence[];
   form_trend: FormTrendPoint[];
   form_zones: FormZones;
@@ -294,6 +327,8 @@ export interface DoctorReport {
   questions: string[];
   lab_results: LabSummary | null;
   labs_to_discuss: { test: string; why: string; last: string | null }[];
+  /** Pre-exercise screening; null before the first one. */
+  screening: ScreeningStatus | null;
 }
 
 // ── Recovery ─────────────────────────────────────────────────────────────────
@@ -368,6 +403,81 @@ export interface PushResult {
   already_scheduled: number;
 }
 
+// ── Screening (pulse_core::screening) ────────────────────────────────────────
+
+export const SCREENING_CONDITIONS = ['heart', 'diabetes', 'kidney'] as const;
+export const SCREENING_SYMPTOMS = ['chest', 'breath', 'dizzy', 'palp_new', 'palp_known_af', 'ankle', 'fatigue'] as const;
+export const SCREENING_ADVISORY = ['injury', 'pregnancy', 'illness'] as const;
+export const SCREENING_INTENSITIES = ['light', 'moderate', 'vigorous'] as const;
+
+export type ScreeningCondition = (typeof SCREENING_CONDITIONS)[number];
+export type ScreeningSymptom = (typeof SCREENING_SYMPTOMS)[number];
+export type ScreeningAdvisory = (typeof SCREENING_ADVISORY)[number];
+export type ScreeningIntensity = (typeof SCREENING_INTENSITIES)[number];
+
+export interface ScreeningAnswers {
+  /** Moderate exercise ≥30 min, 3 days a week, for the last 3 months. */
+  active: boolean;
+  conditions: ScreeningCondition[];
+  symptoms: ScreeningSymptom[];
+  /** Advice only; never blocks a plan. */
+  advisory: ScreeningAdvisory[];
+  intensity: ScreeningIntensity;
+}
+
+export type ScreeningOutcome = 'none' | 'before_vigorous' | 'before_any' | 'stop_and_see';
+export type ScreeningReason = 'active_symptoms' | 'active_disease' | 'active_healthy' | 'inactive_symptoms' | 'inactive_disease' | 'inactive_healthy';
+export type ScreeningHeadline = 'stop' | 'see_doctor_first' | 'moderate_only' | 'moderate' | 'cleared' | 'ok';
+export type Rescreen = 'never_screened' | 'twelve_months' | 'conditions_changed';
+
+export interface ScreeningDecision {
+  /** null until a Screening has been submitted. */
+  outcome: ScreeningOutcome | null;
+  reason: ScreeningReason | null;
+  headline: ScreeningHeadline | null;
+  counted_symptoms: ScreeningSymptom[];
+  cleared: boolean;
+  cleared_for_outcome: boolean;
+  plan_allowed: boolean;
+  /** "Send to Garmin" allowed: training allowed, or no Screening yet (existing plans stay). */
+  push_allowed: boolean;
+  max_intensity: ScreeningIntensity | null;
+  strides_allowed: boolean;
+  advice: ScreeningAdvisory[];
+  rescreen: Rescreen | null;
+}
+
+export interface ScreeningRecord {
+  id: number;
+  day: string;
+  answers: ScreeningAnswers;
+  /** Outcome when it was submitted. */
+  outcome: ScreeningOutcome;
+  new_symptom: boolean;
+}
+
+export interface ClearanceInfo {
+  day: string;
+  /** First day it no longer counts. */
+  expires: string;
+  valid: boolean;
+  expired: boolean;
+  symptoms_changed: boolean;
+}
+
+export interface ScreeningStatus {
+  latest: ScreeningRecord | null;
+  clearance: ClearanceInfo | null;
+  decision: ScreeningDecision;
+  next_due: string | null;
+}
+
+export interface ScreeningUpdated {
+  status: ScreeningStatus;
+  /** The plan was created by this update. */
+  plan_seeded: boolean;
+}
+
 // ── Onboarding, auth, sync ───────────────────────────────────────────────────
 
 export type GarminConnection = 'none' | 'api_key' | 'login' | 'both';
@@ -403,18 +513,30 @@ export type ImportCounts = Record<string, number>;
 
 /** Payload of 'data://changed': which writer changed the store. */
 export interface DataChanged {
-  source: 'sync' | 'garmin' | 'profile' | 'plan' | 'apple' | 'labs';
+  source: 'sync' | 'garmin' | 'profile' | 'plan' | 'apple' | 'labs' | 'screening';
 }
 
 // ── AI coach (crates/ai, optional) ───────────────────────────────────────────
 
+export type AiProvider = 'openrouter' | 'custom';
+
 export interface AiSettings {
-  /** An OpenRouter key is stored. */
+  /** The active provider has its key (and, for custom, a URL and a model). */
   configured: boolean;
+  provider: AiProvider;
+  /** OpenRouter model. */
   model: string;
+  custom_base_url: string;
+  custom_model: string;
+  /** Custom endpoint's last connection test: plan proposals work (null = not tested since URL/model changed). */
+  proposals_supported: boolean | null;
+  openrouter_key: boolean;
+  custom_key: boolean;
   share_conditions: boolean;
   consent: boolean;
 }
+
+export type AiSettingsInput = Pick<AiSettings, 'provider' | 'model' | 'custom_base_url' | 'custom_model' | 'share_conditions' | 'consent'>;
 
 export interface AiKeyInfo {
   label: string | null;
@@ -423,10 +545,21 @@ export interface AiKeyInfo {
   is_free_tier: boolean | null;
 }
 
+/** Token counts from a custom endpoint (shown instead of a cost); either may be missing. */
+export interface AiTokens {
+  prompt: number | null;
+  completion: number | null;
+}
+
 export interface AiTestResult {
-  key: AiKeyInfo;
+  /** OpenRouter only. */
+  key: AiKeyInfo | null;
   model: string;
   cost_usd: number | null;
+  /** Custom endpoint only. */
+  tokens: AiTokens | null;
+  /** Custom endpoint only: the test's plan proposal passed the app's checks. */
+  proposals_supported: boolean | null;
 }
 
 export interface AiModel {
@@ -450,6 +583,8 @@ export interface AiWeeklyReview {
   highlights: string[];
   model: string;
   cost_usd: number | null;
+  /** Custom endpoint: token counts instead of a cost. */
+  tokens: AiTokens | null;
   generated_at: string;
   cached: boolean;
 }
@@ -468,6 +603,7 @@ export interface AiAnswer {
   /** null when no model was called. */
   model: string | null;
   cost_usd: number | null;
+  tokens: AiTokens | null;
 }
 
 export interface AiChange {
@@ -497,6 +633,7 @@ export interface AiProposalOutcome {
   emergency: boolean;
   model: string | null;
   cost_usd: number | null;
+  tokens: AiTokens | null;
 }
 
 export interface AiDayBrief {
@@ -629,23 +766,39 @@ export const api = {
   syncStatus: () => call<SyncStatus>('sync_status'),
 
   exerciseDashboard: (days: number) => call<ExerciseDashboard>('exercise_dashboard', { days }),
+  /** Sets (true/false) or clears (null) the manual "strength the same day" tag of one run. */
+  efficiencyTagSet: (activityId: string, strength: boolean | null) =>
+    call<null>('efficiency_tag_set', { activity_id: activityId, strength }),
   doctorReport: (days: number) => call<DoctorReport>('doctor_report', { days }),
   recovery: (days: number) => call<Recovery>('recovery', { days }),
 
   planGet: () => call<PlanData>('plan_get'),
   planPushGarmin: () => call<PushResult>('plan_push_garmin'),
 
+  screeningStatus: () => call<ScreeningStatus>('screening_status'),
+  /** `newSymptom`: reached through "report a new symptom" (ends the Clearance). */
+  screeningSubmit: (answers: ScreeningAnswers, newSymptom = false) =>
+    call<ScreeningUpdated>('screening_submit', { answers, new_symptom: newSymptom }),
+  /** Doctor's OK dated `day` (YYYY-MM-DD). */
+  screeningRecordClearance: (day: string) => call<ScreeningUpdated>('screening_record_clearance', { day }),
+
   importAppleExport: (path: string) => call<ImportCounts>('import_apple_export', { path }),
   importLabs: (path: string) => call<ImportCounts>('import_labs', { path }),
   labSummary: () => call<LabSummary | null>('lab_summary'),
 
   aiSettingsGet: () => call<AiSettings>('ai_settings_get'),
-  aiSettingsSet: (s: Omit<AiSettings, 'configured'>) => call<AiSettings>('ai_settings_set', { ...s }),
+  aiSettingsSet: (s: AiSettingsInput) => call<AiSettings>('ai_settings_set', { ...s }),
   /** Validates the key with OpenRouter, then stores it on this Mac (owner-only file). */
   aiSetKey: (key: string) => call<AiKeyInfo>('ai_set_key', { key }),
   aiClearKey: () => call<Record<string, never>>('ai_clear_key'),
+  /** Stores the custom endpoint's key on this Mac (owner-only file); the connection test checks it. */
+  aiSetCustomKey: (key: string) => call<AiSettings>('ai_set_custom_key', { key }),
+  aiClearCustomKey: () => call<AiSettings>('ai_clear_custom_key'),
+  /** Custom endpoint: one made-up plan-proposal request; records whether plan changes work. */
   aiTest: () => call<AiTestResult>('ai_test'),
   aiModels: (force = false) => call<AiModelList>('ai_models', { force }),
+  /** Model ids from the custom endpoint's `/models`. */
+  aiCustomModels: () => call<string[]>('ai_custom_models'),
   /** Generates (or serves today's cached) review; `cachedOnly` never calls the model and may answer null. */
   aiWeeklyReview: (opts: { force?: boolean; cachedOnly?: boolean } = {}) =>
     call<AiWeeklyReview | null>('ai_weekly_review', { force: !!opts.force, cached_only: !!opts.cachedOnly }),
@@ -821,10 +974,17 @@ async function devFallback(cmd: string, args: Record<string, unknown>): Promise<
       if (!isLang(args.lang)) throw new ApiError('invalid', `unknown language ${String(args.lang)}`);
       localStorage.setItem(DEV_LANG_KEY, args.lang);
       return args.lang;
+    case 'screening_status':
+    case 'screening_submit':
+    case 'screening_record_clearance':
+      return screeningDevFallback(cmd, args);
     case 'ai_settings_get':
     case 'ai_settings_set':
     case 'ai_set_key':
     case 'ai_clear_key':
+    case 'ai_set_custom_key':
+    case 'ai_clear_custom_key':
+    case 'ai_custom_models':
     case 'ai_test':
     case 'ai_models':
     case 'ai_weekly_review':
@@ -837,30 +997,106 @@ async function devFallback(cmd: string, args: Record<string, unknown>): Promise<
   }
 }
 
-// Browser-dev AI coach: never calls OpenRouter; answers canned data so the UI states can be exercised.
-const aiMock: { settings: AiSettings } = {
-  settings: { configured: false, model: 'anthropic/claude-haiku-4.5', share_conditions: false, consent: false },
+// Browser-dev Screening: keeps answers in memory; the decision is a canned "no doctor needed".
+let screeningMock: ScreeningStatus = {
+  latest: null,
+  clearance: null,
+  next_due: null,
+  decision: {
+    outcome: null, reason: null, headline: null, counted_symptoms: [], cleared: false, cleared_for_outcome: false,
+    plan_allowed: false, push_allowed: true, max_intensity: null, strides_allowed: false, advice: [], rescreen: 'never_screened',
+  },
 };
+
+async function screeningDevFallback(cmd: string, args: Record<string, unknown>): Promise<unknown> {
+  await delay(200);
+  const today = localIso(new Date()).slice(0, 10);
+  if (cmd === 'screening_submit') {
+    const answers = args.answers as ScreeningAnswers;
+    screeningMock = {
+      ...screeningMock,
+      latest: { id: (screeningMock.latest?.id ?? 0) + 1, day: today, answers, outcome: 'none', new_symptom: !!args.new_symptom },
+      decision: {
+        ...screeningMock.decision,
+        outcome: 'none', reason: answers.active ? 'active_healthy' : 'inactive_healthy', headline: 'ok',
+        plan_allowed: true, push_allowed: true, max_intensity: answers.intensity, strides_allowed: true, advice: answers.advisory, rescreen: null,
+      },
+    };
+  } else if (cmd === 'screening_record_clearance') {
+    const day = String(args.day);
+    screeningMock = { ...screeningMock, clearance: { day, expires: day, valid: true, expired: false, symptoms_changed: false } };
+  }
+  if (cmd === 'screening_status') return screeningMock;
+  devBus.emit('data://changed', { source: 'screening' } satisfies DataChanged);
+  return { status: screeningMock, plan_seeded: false } satisfies ScreeningUpdated;
+}
+
+// Browser-dev AI coach: never calls an AI endpoint; answers canned data so the UI states can be exercised.
+const aiMock: { settings: AiSettings } = {
+  settings: {
+    configured: false,
+    provider: 'openrouter',
+    model: 'anthropic/claude-haiku-4.5',
+    custom_base_url: '',
+    custom_model: '',
+    proposals_supported: null,
+    openrouter_key: false,
+    custom_key: false,
+    share_conditions: false,
+    consent: false,
+  },
+};
+
+function aiMockView(s: AiSettings): AiSettings {
+  s.configured = s.provider === 'openrouter' ? s.openrouter_key : s.custom_key && !!s.custom_base_url && !!s.custom_model;
+  return { ...s };
+}
 
 async function aiDevFallback(cmd: string, args: Record<string, unknown>): Promise<unknown> {
   const s = aiMock.settings;
   await delay(cmd === 'ai_settings_get' ? 50 : 500);
+  const custom = s.provider === 'custom';
+  const tokens = custom ? { prompt: 1800, completion: 240 } : null;
+  const cost = (usd: number) => (custom ? null : usd);
   switch (cmd) {
     case 'ai_settings_get':
-      return { ...s };
-    case 'ai_settings_set':
-      Object.assign(s, { model: args.model, share_conditions: args.share_conditions, consent: args.consent });
-      return { ...s };
+      return aiMockView(s);
+    case 'ai_settings_set': {
+      const url = String(args.custom_base_url ?? '').trim().replace(/\/+$/, '');
+      if (url && !/^https:\/\/[^/?#@]+|^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/|$)/.test(url)) throw new ApiError('invalid', 'base URL: https:// is required');
+      const model = String(args.custom_model ?? '').trim();
+      if (url !== s.custom_base_url || model !== s.custom_model) s.proposals_supported = null;
+      const host = (p: unknown, u: string) => (p === 'openrouter' ? 'openrouter.ai' : u ? new URL(u).host : '');
+      const consent = host(args.provider, url) === host(s.provider, s.custom_base_url) && !!args.consent;
+      Object.assign(s, { provider: args.provider, model: args.model, custom_base_url: url, custom_model: model, share_conditions: args.share_conditions, consent });
+      return aiMockView(s);
+    }
     case 'ai_set_key':
       if (String(args.key).trim().length < 20) throw new ApiError('invalid', 'key too short');
-      s.configured = true;
+      s.openrouter_key = true;
       return { label: 'sk-or-v1-dev…', limit_remaining: null, is_free_tier: false } satisfies AiKeyInfo;
     case 'ai_clear_key':
-      s.configured = false;
+      s.openrouter_key = false;
       return {};
+    case 'ai_set_custom_key':
+      if (!String(args.key).trim()) throw new ApiError('invalid', 'empty key');
+      s.custom_key = true;
+      return aiMockView(s);
+    case 'ai_clear_custom_key':
+      s.custom_key = false;
+      return aiMockView(s);
+    case 'ai_custom_models':
+      if (!s.custom_base_url || !s.custom_key) throw new ApiError('ai_not_configured', 'no custom URL or key');
+      if (s.custom_base_url.includes('localhost')) throw new ApiError('ai_api', '(dev mock) /models not available');
+      return ['gpt-4.1', 'gpt-4.1-mini'];
     case 'ai_test':
-      if (!s.configured) throw new ApiError('ai_not_configured', 'no key');
-      return { key: { label: 'sk-or-v1-dev…', limit_remaining: null, is_free_tier: false }, model: s.model, cost_usd: 0.000004 } satisfies AiTestResult;
+      if (!aiMockView(s).configured) throw new ApiError('ai_not_configured', 'no key');
+      if (custom) {
+        // Mirrors 9router's Codex models, which drop response_format.
+        s.proposals_supported = !s.custom_model.includes('codex');
+        return { key: null, model: s.custom_model, cost_usd: null, tokens: { prompt: 1400, completion: 50 }, proposals_supported: s.proposals_supported } satisfies AiTestResult;
+      }
+      return { key: { label: 'sk-or-v1-dev…', limit_remaining: null, is_free_tier: false }, model: s.model, cost_usd: 0.000004, tokens: null, proposals_supported: null } satisfies AiTestResult;
     case 'ai_models':
       return {
         models: [
@@ -872,30 +1108,34 @@ async function aiDevFallback(cmd: string, args: Record<string, unknown>): Promis
         stale: false,
       } satisfies AiModelList;
   }
-  if (!s.configured) throw new ApiError('ai_not_configured', 'no key');
+  if (!aiMockView(s).configured) throw new ApiError('ai_not_configured', 'no key');
   if (!s.consent) throw new ApiError('ai_no_consent', 'no consent');
+  const model = custom ? s.custom_model : s.model;
   switch (cmd) {
     case 'ai_weekly_review':
       if (args.cached_only) return null;
       return {
         text_markdown: '### Overview\n(dev mock) **3 runs** this week, average HR under the cap.\n\n### Next week\n- Stick to the plan\n- Get 7 h of sleep',
         highlights: ['(dev mock) HR stayed under the cap every run', 'Cadence improved slightly'],
-        model: s.model,
-        cost_usd: 0.0021,
+        model,
+        cost_usd: cost(0.0021),
+        tokens,
         generated_at: new Date().toISOString(),
         cached: !args.force,
       } satisfies AiWeeklyReview;
     case 'ai_ask':
-      return { answer_markdown: `(dev mock) Answer to: **${String(args.question)}**`, refused: false, emergency: false, model: s.model, cost_usd: 0.0009 } satisfies AiAnswer;
+      return { answer_markdown: `(dev mock) Answer to: **${String(args.question)}**`, refused: false, emergency: false, model, cost_usd: cost(0.0009), tokens } satisfies AiAnswer;
     case 'ai_propose_plan_change':
+      if (custom && s.proposals_supported !== true) throw new ApiError('ai_proposals_unsupported', 'proposal test not passed');
       return {
         proposal: { changes: [{ date: localIso(new Date()).slice(0, 10), from_kind: 'walk', to_kind: 'rest', workout_key: null, reason: '(dev mock) extra rest' }] },
         valid: true,
         violations: [],
         refusal: null,
         emergency: false,
-        model: s.model,
-        cost_usd: 0.0015,
+        model,
+        cost_usd: cost(0.0015),
+        tokens,
       } satisfies AiProposalOutcome;
     case 'ai_apply_proposal': {
       const changes = (args.proposal as AiProposal).changes;

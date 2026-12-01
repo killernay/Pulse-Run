@@ -1,10 +1,14 @@
 use chrono::NaiveDate;
 use pulse_core::exercise::{
-    FormZones, ZoneMinutes, dashboard, form_zones, lap, lap_kind, readiness_level, run_summary,
-    who_minutes,
+    EfficiencyState, FormZones, ZoneMinutes, dashboard, fit_shared_slope, form_zones, lap,
+    lap_kind, model_laps, pace_at_hr, readiness_level, reference_hr, run_summary,
+    set_strength_override, who_minutes,
 };
 use pulse_core::plan::Plan;
-use store::{Activity, ActivityKind, ActivityLap, Ecg, HrZone, MetricDaily, SleepNight, Store};
+use store::{
+    Activity, ActivityKind, ActivityLap, Ecg, HrZone, MetricDaily, PlanDay, PlanKind, SleepNight,
+    Store,
+};
 
 fn d(s: &str) -> NaiveDate {
     NaiveDate::parse_from_str(s, "%Y-%m-%d").unwrap()
@@ -366,7 +370,11 @@ fn dashboard_payload_from_store() {
         (1, 6.2, 100.0, 80.0)
     );
 
-    assert_eq!(p.efficiency.len(), 1);
+    // One run with 3 model laps is below the 4-session minimum.
+    assert_eq!(p.efficiency.state, EfficiencyState::NotEnoughData);
+    assert_eq!(p.efficiency.qualifying_sessions, 1);
+    assert!(p.efficiency.sessions.is_empty());
+    assert_eq!(j["efficiency"]["state"], "not_enough_data");
     assert_eq!(p.form_trend.len(), 1);
     assert_eq!(p.form_trend[0].form.cadence, Some(170.0));
     assert!(!p.form_trend[0].chest_strap);
@@ -385,4 +393,268 @@ fn dashboard_payload_from_store() {
 /// AF Base day 0 (a Saturday) for these fixtures.
 fn plan_start() -> NaiveDate {
     NaiveDate::from_ymd_opt(2026, 11, 14).unwrap()
+}
+
+// ── Pace at reference HR ─────────────────────────────────────────────────────
+
+fn laps_with_idx(mut laps: Vec<ActivityLap>) -> Vec<ActivityLap> {
+    for (i, l) in laps.iter_mut().enumerate() {
+        l.idx = i as i64 + 1;
+    }
+    laps
+}
+
+/// A lap at `kmh` lasting `seconds`.
+fn speed_lap(intensity: &str, seconds: f64, kmh: f64, hr: f64) -> ActivityLap {
+    raw_lap(intensity, seconds, kmh * seconds / 3.6, hr, 170.0)
+}
+
+/// A Garmin run on `day` whose model laps follow HR = a + 6·speed at 7, 8 and 9 km/h,
+/// after a warmup and an off-line first run lap. Pace at HR 125 = 3600 / ((125 − a) / 6).
+fn model_run(s: &Store, n: u32, day: &str, a: f64) -> String {
+    let id = format!("garmin:{n}");
+    s.upsert_activity(&activity(
+        &id,
+        "garmin",
+        ActivityKind::Running,
+        &format!("{day}T07:00:00"),
+        40.0,
+        5.0,
+    ))
+    .unwrap();
+    let mut laps = vec![
+        speed_lap("WARMUP", 300.0, 5.5, 100.0),
+        speed_lap("ACTIVE", 240.0, 9.5, 100.0),
+    ];
+    for v in [7.0, 8.0, 9.0] {
+        laps.push(speed_lap("ACTIVE", 240.0, v, a + 6.0 * v));
+        laps.push(speed_lap("RECOVERY", 60.0, 5.0, a + 20.0));
+    }
+    s.replace_laps(&id, &laps_with_idx(laps)).unwrap();
+    id
+}
+
+/// A plan day without a workout (workout keys must exist as templates).
+fn plan_day(s: &Store, day: &str, kind: PlanKind, title: &str) {
+    s.upsert_plan_day(&PlanDay {
+        day: day.into(),
+        kind,
+        title: title.into(),
+        detail: String::new(),
+        workout_key: None,
+    })
+    .unwrap();
+}
+
+#[test]
+fn shared_slope_recovers_pace_at_reference_hr() {
+    // Same slope (6 bpm per km/h), different fitness offsets; noise-free.
+    let session =
+        |a: f64, speeds: &[f64]| speeds.iter().map(|v| (*v, a + 6.0 * v)).collect::<Vec<_>>();
+    let (b, a) = fit_shared_slope(&[
+        session(80.0, &[7.0, 8.0, 9.0]),
+        session(71.0, &[8.5, 9.0, 10.0, 10.5]),
+    ])
+    .unwrap();
+    assert!((b - 6.0).abs() < 1e-9, "{b}");
+    assert!(
+        (a[0] - 80.0).abs() < 1e-9 && (a[1] - 71.0).abs() < 1e-9,
+        "{a:?}"
+    );
+    assert_eq!(pace_at_hr(a[0], b, 125.0), Some(480)); // 7.5 km/h
+    assert_eq!(pace_at_hr(a[1], b, 125.0), Some(400)); // 9 km/h
+    // A flat or negative slope cannot be solved for a pace.
+    assert_eq!(pace_at_hr(80.0, -1.0, 125.0), None);
+    assert_eq!(fit_shared_slope(&[session(80.0, &[8.0, 8.0])]), None);
+
+    assert_eq!(reference_hr(None), 125);
+    assert_eq!(reference_hr(Some((115, 128))), 125);
+    assert_eq!(reference_hr(Some((110, 130))), 120);
+}
+
+#[test]
+fn model_laps_drop_first_run_lap_walking_and_non_run_laps() {
+    let laps = laps_with_idx(vec![
+        speed_lap("WARMUP", 300.0, 6.0, 100.0),
+        speed_lap("ACTIVE", 240.0, 9.0, 110.0), // first run lap: dropped
+        speed_lap("RECOVERY", 60.0, 5.0, 120.0),
+        speed_lap("INTERVAL", 240.0, 8.0, 126.0),
+        speed_lap("ACTIVE", 240.0, 4.8, 118.0), // 12:30/km: walking
+        speed_lap("ACTIVE", 240.0, 5.0, 119.0), // exactly 12:00/km: kept
+        speed_lap("COOLDOWN", 300.0, 6.0, 115.0),
+    ]);
+    let pts = model_laps(&laps);
+    assert_eq!(pts.len(), 2);
+    assert!((pts[0].0 - 8.0).abs() < 1e-9 && pts[0].1 == 126.0);
+    assert!((pts[1].0 - 5.0).abs() < 1e-9 && pts[1].1 == 119.0);
+}
+
+#[test]
+fn fewer_than_four_sessions_is_not_enough_data() {
+    let s = Store::open_in_memory().unwrap();
+    model_run(&s, 1, "2026-11-02", 80.0);
+    model_run(&s, 2, "2026-11-05", 77.0);
+    model_run(&s, 3, "2026-11-09", 74.0);
+    // 4 run laps, but the first is dropped and one is walking: 2 left, not a session.
+    s.upsert_activity(&activity(
+        "garmin:4",
+        "garmin",
+        ActivityKind::Running,
+        "2026-11-12T07:00:00",
+        30.0,
+        3.0,
+    ))
+    .unwrap();
+    s.replace_laps(
+        "garmin:4",
+        &laps_with_idx(vec![
+            speed_lap("ACTIVE", 240.0, 9.0, 120.0),
+            speed_lap("ACTIVE", 240.0, 8.0, 124.0),
+            speed_lap("ACTIVE", 240.0, 4.0, 110.0),
+            speed_lap("ACTIVE", 240.0, 9.0, 130.0),
+        ]),
+    )
+    .unwrap();
+    let e = dashboard(&s, d("2026-11-26"), 28).unwrap().efficiency;
+    assert_eq!(e.state, EfficiencyState::NotEnoughData);
+    assert_eq!((e.qualifying_sessions, e.min_sessions), (3, 4));
+    assert!(e.sessions.is_empty());
+    assert_eq!((e.slope_bpm_per_kmh, e.trend_pace_sec_per_km), (None, None));
+
+    model_run(&s, 5, "2026-11-16", 71.0);
+    let e = dashboard(&s, d("2026-11-26"), 28).unwrap().efficiency;
+    assert_eq!(e.state, EfficiencyState::Ok);
+    assert_eq!(e.ref_hr, 125);
+    assert_eq!(e.slope_bpm_per_kmh, Some(6.0));
+    let paces: Vec<Option<i64>> = e.sessions.iter().map(|x| x.pace_sec_per_km).collect();
+    assert_eq!(paces, [Some(480), Some(450), Some(424), Some(400)]);
+    assert!(
+        e.sessions
+            .iter()
+            .all(|x| x.laps_used == 3 && x.interval_min == Some(4))
+    );
+    assert_eq!((e.trend_pace_sec_per_km, e.trend_sessions), (Some(424), 3));
+}
+
+#[test]
+fn tags_exclude_sessions_from_the_trend() {
+    let s = Store::open_in_memory().unwrap();
+    let a = model_run(&s, 1, "2026-11-02", 80.0); // 480, untagged
+    model_run(&s, 2, "2026-11-05", 77.0); // 450, low readiness
+    model_run(&s, 3, "2026-11-09", 74.0); // 424, plan title "strength"
+    let dd = model_run(&s, 4, "2026-11-12", 71.0); // 400, plan title "เวท"
+    model_run(&s, 5, "2026-11-16", 68.0); // 379, strength activity that day
+    model_run(&s, 6, "2026-11-19", 65.0); // 360, strength plan day
+    let g = model_run(&s, 7, "2026-11-21", 86.0); // 554, untagged
+    s.upsert_metrics(&[
+        metric("garmin", "training_readiness", "2026-11-05", 40.0),
+        metric("garmin", "training_readiness", "2026-11-21", 50.0),
+    ])
+    .unwrap();
+    plan_day(&s, "2026-11-09", PlanKind::Run, "Run + STRENGTH drills");
+    plan_day(&s, "2026-11-12", PlanKind::Run, "วิ่ง + เวทเบา");
+    plan_day(&s, "2026-11-19", PlanKind::Strength, "Gym");
+    plan_day(&s, "2026-11-21", PlanKind::Run, "Easy run");
+    s.upsert_activity(&activity(
+        "apple:9",
+        "apple",
+        ActivityKind::Strength,
+        "2026-11-16T18:00:00",
+        40.0,
+        0.0,
+    ))
+    .unwrap();
+
+    let eff = || dashboard(&s, d("2026-11-26"), 28).unwrap().efficiency;
+    let e = eff();
+    assert_eq!(e.state, EfficiencyState::Ok);
+    let tags: Vec<(Option<i64>, bool, bool)> = e
+        .sessions
+        .iter()
+        .map(|x| (x.pace_sec_per_km, x.strength_same_day, x.low_readiness))
+        .collect();
+    assert_eq!(
+        tags,
+        [
+            (Some(480), false, false),
+            (Some(450), false, true),
+            (Some(424), true, false),
+            (Some(400), true, false),
+            (Some(379), true, false),
+            (Some(360), true, false),
+            (Some(554), false, false),
+        ]
+    );
+    // Untagged: 480 and 554 only.
+    assert_eq!((e.trend_pace_sec_per_km, e.trend_sessions), (Some(517), 2));
+
+    // Manual overrides win over the automatic strength rule.
+    set_strength_override(&s, &dd, Some(false)).unwrap();
+    let e = eff();
+    let d4 = e.sessions.iter().find(|x| x.activity_id == dd).unwrap();
+    assert_eq!(
+        (d4.strength_same_day, d4.strength_auto, d4.strength_override),
+        (false, true, Some(false))
+    );
+    assert_eq!((e.trend_pace_sec_per_km, e.trend_sessions), (Some(480), 3)); // 554, 400, 480
+
+    set_strength_override(&s, &g, Some(true)).unwrap();
+    assert_eq!(eff().trend_pace_sec_per_km, Some(440)); // 400, 480
+
+    set_strength_override(&s, &dd, None).unwrap();
+    set_strength_override(&s, &a, Some(true)).unwrap();
+    let e = eff();
+    assert_eq!((e.trend_pace_sec_per_km, e.trend_sessions), (None, 0));
+    assert_eq!(e.sessions.len(), 7); // tagged sessions stay listed
+}
+
+#[test]
+fn test_runs_are_measured_not_estimated() {
+    let s = Store::open_in_memory().unwrap();
+    for (n, day, a) in [
+        (1, "2026-11-02", 80.0),
+        (2, "2026-11-05", 77.0),
+        (3, "2026-11-09", 74.0),
+        (4, "2026-11-12", 71.0),
+    ] {
+        model_run(&s, n, day, a);
+    }
+    // AF Base day 10 (2026-11-24) is the test20 day; a run named "Test" on another day.
+    Plan::af_base(plan_start()).save(&s).unwrap();
+    model_run(&s, 8, "2026-11-24", 60.0);
+    let mut named = activity(
+        "garmin:9",
+        "garmin",
+        ActivityKind::Running,
+        "2026-11-25T07:00:00",
+        25.0,
+        3.0,
+    );
+    named.name = "AF Base Test 20".into();
+    s.upsert_activity(&named).unwrap();
+    // Profile Easy zone 110–130: reference HR 120.
+    s.set_setting(
+        "profile",
+        &serde_json::json!({"hr_zones": {"easy": [110, "130"]}}),
+    )
+    .unwrap();
+
+    let e = dashboard(&s, d("2026-11-26"), 28).unwrap().efficiency;
+    assert_eq!(e.ref_hr, 120);
+    assert_eq!(e.state, EfficiencyState::Ok);
+    assert_eq!(e.sessions.len(), 4);
+    assert_eq!(e.sessions[0].pace_sec_per_km, Some(540)); // (120 − 80) / 6 = 6.67 km/h
+    let tests: Vec<(&str, Option<i64>, Option<i64>)> = e
+        .tests
+        .iter()
+        .map(|t| (t.activity_id.as_str(), t.pace_sec_per_km, t.avg_hr))
+        .collect();
+    // Measured run-lap averages; the lap-less test falls back to the activity totals.
+    assert_eq!(
+        tests,
+        [
+            ("garmin:8", Some(430), Some(106)),
+            ("garmin:9", Some(500), Some(120))
+        ]
+    );
 }

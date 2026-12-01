@@ -10,6 +10,7 @@ mod health;
 mod metrics;
 mod migrations;
 mod plan;
+mod screening;
 mod settings;
 mod sleep;
 mod types;
@@ -19,6 +20,7 @@ use std::time::Duration;
 
 use rusqlite::Connection;
 
+pub use screening::{Clearance, NewScreening, Screening};
 pub use types::*;
 
 /// Errors returned by the store.

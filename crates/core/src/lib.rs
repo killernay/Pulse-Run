@@ -11,6 +11,7 @@ pub mod exercise;
 pub mod labs;
 pub mod num;
 pub mod plan;
+pub mod screening;
 
 /// `source` values used in store rows.
 pub mod source {

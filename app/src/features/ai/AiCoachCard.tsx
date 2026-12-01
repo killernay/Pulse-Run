@@ -80,7 +80,7 @@ export function AiCoachCard({ onOpenSettings }: { onOpenSettings: () => void }) 
             </div>
           )}
           <Markdown text={review.text_markdown} />
-          <p className="ai-meta">{fmtMeta(review.model, review.cost_usd)}</p>
+          <p className="ai-meta">{fmtMeta(review.model, review.cost_usd, review.tokens)}</p>
         </div>
       ) : (
         !busy && !cached.isLoading && <p className="muted">{t('ai.card.empty')}</p>
