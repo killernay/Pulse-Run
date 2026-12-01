@@ -1,5 +1,5 @@
 # Builds Pulse Run for macOS (Apple Silicon + Intel), Windows and Linux when a version tag
-# (v*) is pushed, and attaches the installers to that tag's GitHub release (pre-release).
+# (v*) is pushed, and attaches the installers to that tag's GitHub release.
 # Builds are unsigned.
 name: Release
 
@@ -69,4 +69,4 @@ jobs:
           releaseName: Pulse Run ${{ github.ref_name }}
           releaseBody: See the README for install and setup steps. Windows and Linux builds are experimental and untested on real hardware.
           releaseDraft: false
-          prerelease: true
+          prerelease: false
