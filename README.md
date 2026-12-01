@@ -5,6 +5,43 @@ recovery and readiness, keeps an HR-capped base-building plan, sends the plan's 
 Garmin calendar, and builds a printable report for your doctor. It was built around a safe base
 plan for runners with atrial fibrillation (AF).
 
+![Today](docs/screenshots/today.png)
+
+## Highlights
+
+### HR at the same pace: are you getting fitter?
+
+Every run-walk session races on a 3D track at its real pace, with a heart that beats at the
+session's real average HR (green ≤ Easy cap, yellow near it, red over it). Same speed with fewer
+heartbeats means your aerobic base is improving. That is the progress signal that matters when
+your heart rate is capped and pace alone tells you little.
+
+![HR at the same pace](docs/screenshots/hr-same-pace.png)
+
+### Running form from Garmin running dynamics
+
+A 3D runner replays your cadence, stride, vertical oscillation (the hip-wave height), vertical
+ratio, ground-contact time and left/right balance. A plain-language summary says what is good and
+what to work on, and 120-day trends show each metric against Garmin's colour bands.
+
+![Running form](docs/screenshots/running-form.png)
+
+![Running form trends](docs/screenshots/form-trends.png)
+
+### Every lap checked against your HR cap
+
+![Workout laps vs HR cap](docs/screenshots/workout.png)
+
+### More screens
+
+| Recovery | Training plan |
+|---|---|
+| ![Recovery](docs/screenshots/recovery.png) | ![Plan](docs/screenshots/plan.png) |
+| **Doctor report** | **First-run setup** |
+| ![Doctor report](docs/screenshots/doctor-report.png) | ![Setup](docs/screenshots/onboarding.png) |
+
+Screenshots use a demo copy of the developer's data with names, places and lab results removed.
+
 ## ที่มา
 
 ผมเป็นคนพัฒนาแอปนี้เอง และผมมีภาวะหัวใจห้องบนสั่นพลิ้ว (AF) ผมอยากกลับมาออกกำลังกาย แต่โปรแกรมวิ่งที่มีอยู่ทั่วไปออกแบบมาสำหรับนักวิ่งทั่วไป
