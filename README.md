@@ -7,7 +7,7 @@ plan for runners with atrial fibrillation (AF).
 
 ## Download
 
-[![Download for Mac (Apple Silicon M1–M4)](https://img.shields.io/badge/Download-Mac%20Apple%20Silicon%20(M1%E2%80%93M4)-FF5A1F?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/killernay/Pulse-Run/releases/download/v0.1.1/Pulse.Run_0.1.1_aarch64.dmg)
+[![Download for Mac (Apple Silicon, M1 or newer)](https://img.shields.io/badge/Download-Mac%20Apple%20Silicon%20(M1%20or%20newer)-FF5A1F?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/killernay/Pulse-Run/releases/download/v0.1.1/Pulse.Run_0.1.1_aarch64.dmg)
 [![Download for Mac (Intel)](https://img.shields.io/badge/Download-Mac%20Intel-555555?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/killernay/Pulse-Run/releases/download/v0.1.1/Pulse.Run_0.1.1_x64.dmg)
 
 [![Download for Windows](https://img.shields.io/badge/Download-Windows%2010%2F11-0078D4?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/killernay/Pulse-Run/releases/download/v0.1.1/Pulse.Run_0.1.1_x64-setup.exe)
@@ -19,7 +19,7 @@ Click the button for your computer; the file downloads straight away. Version 0.
 กดปุ่มตามเครื่องของคุณ ไฟล์จะดาวน์โหลดทันที
 
 - ไม่แน่ใจว่า Mac เป็นรุ่นไหน: กดโลโก้ Apple มุมซ้ายบน → เกี่ยวกับ Mac เครื่องนี้ (About This Mac)
-  ถ้าบรรทัด "ชิป" เขียนว่า Apple M1, M2, M3 หรือ M4 ให้กดปุ่มสีส้ม ถ้าเขียนว่า Intel ให้กดปุ่มสีเทา
+  ถ้าบรรทัด "ชิป" เขียนว่า Apple M (M1, M2, M3, M4, M5 หรือใหม่กว่า) ให้กดปุ่มสีส้ม ถ้าเขียนว่า Intel ให้กดปุ่มสีเทา
 - เปิดครั้งแรกบน Mac จะขึ้นว่า "Apple could not verify…" เพราะแอปยังไม่ผ่านการรับรองจาก Apple ให้กด **Done**
   แล้วไปที่ ตั้งค่าระบบ (System Settings) → ความเป็นส่วนตัวและความปลอดภัย (Privacy & Security) → เลื่อนลงไปกด
   **Open Anyway** ใส่รหัส Mac แล้วกด Open Anyway อีกครั้ง ทำครั้งเดียว ครั้งต่อไปเปิดได้ปกติ ([รายละเอียด](#macos-11-or-later))
