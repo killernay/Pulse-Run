@@ -79,7 +79,9 @@ can get back to exercising safely, the way I did.
 - นำเข้าข้อมูล Apple Health ด้วยมือได้ (ไฟล์ export.zip จากแอปสุขภาพบน iPhone) ที่ ตั้งค่า → นำเข้าข้อมูล ส่วนการซิงก์อัตโนมัติจาก iPhone ยังไม่เปิดให้ใช้
 - ข้อมูลทั้งหมดเก็บในเครื่องนี้เท่านั้น สลับภาษาไทย/อังกฤษได้ที่ ตั้งค่า → การแสดงผล
 - ไม่ใช่อุปกรณ์การแพทย์และไม่ใช่คำแนะนำทางการแพทย์ ปรึกษาแพทย์โรคหัวใจของคุณก่อนเริ่มหรือปรับการซ้อม
-- ติดตั้ง: ดาวน์โหลดไฟล์ DMG จากหน้า Releases (เฉพาะ Mac ชิป Apple Silicon) แอปยังไม่ได้ sign จึงต้องเปิดครั้งแรกด้วยคลิกขวา → Open
+- ติดตั้ง: ดาวน์โหลดจากหน้า [Releases](https://github.com/killernay/Pulse-Run/releases) มีไฟล์สำหรับ Mac (ชิป Apple Silicon และ Intel), Windows และ Linux
+  แอปยังไม่ได้ sign: บน Mac ครั้งแรกให้คลิกขวา → Open ส่วนบน Windows ให้กด More info → Run anyway
+  ตัว Windows และ Linux เป็นรุ่นทดลอง ยังไม่ได้ทดสอบบนเครื่องจริง
 - อุปกรณ์ที่รองรับตอนนี้: **Garmin** และ **Apple Watch** เพราะเป็นอุปกรณ์ที่ผมใช้เอง ยินดีรองรับทุกยี่ห้อ
   แต่ต้องส่งอุปกรณ์มาให้ผมทดสอบ ติดต่อ [chanon@ngernthongdee.co.th](mailto:chanon@ngernthongdee.co.th)
 
@@ -167,12 +169,23 @@ medical conditions into account, instead of being one generic program for health
   doctor report.
 - Thai and English UI, dark and light themes.
 
-## Install (macOS, Apple Silicon)
+## Install
 
-1. Download `Pulse.Run_0.1.0_aarch64.dmg` from the
-   [Releases page](https://github.com/killernay/Pulse-Run/releases).
-2. Open the DMG and drag **Pulse Run** to **Applications**.
-3. The app is **not code-signed or notarized**, so macOS blocks the first launch. Use one of:
+Download the file for your system from the
+[Releases page](https://github.com/killernay/Pulse-Run/releases). None of the builds are
+code-signed yet.
+
+| System | File | Status |
+|---|---|---|
+| macOS, Apple Silicon (M1 and later) | `…_aarch64.dmg` | Tested daily by the developer |
+| macOS, Intel | `…_x64.dmg` | Built by CI, not tested on hardware |
+| Windows 10/11 (64-bit) | `…_x64-setup.exe` or `…_x64_en-US.msi` | **Experimental**: built by CI, not tested on hardware |
+| Linux (64-bit) | `…_amd64.AppImage`, `…_amd64.deb` or `….x86_64.rpm` | **Experimental**: built by CI, not tested on hardware |
+
+### macOS (11 or later)
+
+1. Open the DMG and drag **Pulse Run** to **Applications**.
+2. The app is **not notarized**, so macOS blocks the first launch. Use one of:
    - In Finder, right-click (or Control-click) **Pulse Run** in Applications → **Open** → **Open**.
    - Try to open it once, then go to **System Settings → Privacy & Security** and click
      **Open Anyway**.
@@ -182,8 +195,24 @@ medical conditions into account, instead of being one generic program for health
      xattr -dr com.apple.quarantine "/Applications/Pulse Run.app"
      ```
 
-The app requires macOS 11 or later. There is no build for Intel Macs, Windows or Linux yet; build
-it from source (see [Build from source](#build-from-source)).
+### Windows (experimental)
+
+Run the `-setup.exe` (or the `.msi`). Windows SmartScreen warns about an unknown publisher because
+the installer is unsigned: click **More info → Run anyway**. The app needs the Microsoft Edge
+WebView2 runtime, which Windows 10/11 normally already has; the installer adds it if missing.
+
+### Linux (experimental)
+
+- **AppImage**: `chmod +x Pulse*.AppImage` and run it.
+- **Debian/Ubuntu**: `sudo apt install ./Pulse*.deb`
+- **Fedora/openSUSE**: `sudo dnf install ./Pulse*.rpm`
+
+It needs WebKitGTK 4.1 (Ubuntu 22.04 or newer). The tray icon needs an AppIndicator-capable panel;
+on GNOME install the AppIndicator extension.
+
+On Windows and Linux, closing the window keeps the app running in the system tray, like on macOS.
+Please report what works and what doesn't on these systems by email (see
+[Supported devices](#supported-devices)).
 
 ## Getting started
 
@@ -387,14 +416,21 @@ Contact: [chanon@ngernthongdee.co.th](mailto:chanon@ngernthongdee.co.th)
 
 ## Privacy and security
 
-- All data stays on your Mac, in
-  `~/Library/Application Support/th.pulserun.desktop/`:
+- All data stays on your computer, in the app data folder:
+
+  | System | Folder |
+  |---|---|
+  | macOS | `~/Library/Application Support/th.pulserun.desktop/` |
+  | Windows | `%APPDATA%\th.pulserun.desktop\` |
+  | Linux | `~/.local/share/th.pulserun.desktop/` |
+
+  It holds:
 
   | File | Contents |
   |---|---|
   | `pulse.db` | SQLite database: synced Garmin data, imported Apple Health data, profile, plan, lab results, settings |
-  | `garmin_tokens.json` | Garmin sign-in tokens and Personal API key (mode 0600) |
-  | `openrouter_key` | OpenRouter API key, only if you set up the AI coach (mode 0600) |
+  | `garmin_tokens.json` | Garmin sign-in tokens and Personal API key (mode 0600 on macOS/Linux) |
+  | `openrouter_key` | OpenRouter API key, only if you set up the AI coach (mode 0600 on macOS/Linux) |
 
 - Your Garmin password is never stored. Tokens and keys are never logged.
 - The app talks only to **Garmin Connect** (to sync and to send workouts) and, if you enable the AI
@@ -412,14 +448,15 @@ Contact: [chanon@ngernthongdee.co.th](mailto:chanon@ngernthongdee.co.th)
 
 ### Delete all data
 
-1. Quit Pulse Run from the menu-bar tray (**Quit**); closing the window is not enough.
-2. Remove the data folder:
+1. Quit Pulse Run from the tray menu (**Quit**); closing the window is not enough.
+2. Delete the app data folder for your system (see the table above), for example on macOS:
 
    ```sh
    rm -rf ~/Library/Application\ Support/th.pulserun.desktop
    ```
 
-3. Drag **Pulse Run** from Applications to the Trash if you also want to remove the app.
+3. Uninstall the app if you also want to remove it (macOS: drag **Pulse Run** from Applications to
+   the Trash; Windows: Settings → Apps; Linux: your package manager, or delete the AppImage).
 
 Workouts already sent to Garmin stay in your Garmin account; delete them in Garmin Connect.
 
@@ -427,7 +464,11 @@ Workouts already sent to Garmin stay in your Garmin account; delete them in Garm
 
 Prerequisites:
 
-- macOS (the app is developed and released for macOS)
+- macOS, Windows or Linux. Releases are built for all three by GitHub Actions
+  (`.github/workflows/release.yml`) when a `v*` tag is pushed.
+- Linux: `libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf` (Debian/Ubuntu names).
+- Windows: Visual Studio Build Tools (C++), CMake, NASM and LLVM (BoringSSL is compiled for the
+  Garmin sign-in).
 - Rust stable, 1.88 or newer (the workspace uses edition 2024 and let-chains):
   [rustup.rs](https://rustup.rs)
 - Node.js and npm
@@ -447,7 +488,7 @@ cd src-tauri && cargo tauri dev
 cd src-tauri && cargo tauri build
 ```
 
-The bundles are written to `target/release/bundle/` (`macos/Pulse Run.app` and `dmg/`).
+The bundles are written to `target/release/bundle/` (on macOS: `macos/Pulse Run.app` and `dmg/`).
 
 Tests:
 

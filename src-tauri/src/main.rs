@@ -17,7 +17,9 @@ use chrono::{Local, Utc};
 use garmin::{Auth, Tokens};
 use pulse_core::plan::Plan;
 use store::Store;
-use tauri::{AppHandle, Manager, RunEvent, WindowEvent};
+#[cfg(target_os = "macos")]
+use tauri::RunEvent;
+use tauri::{AppHandle, Manager, WindowEvent};
 
 use crate::state::{AppState, Garmin, client_for};
 
@@ -82,9 +84,11 @@ fn main() {
         ])
         .build(tauri::generate_context!())
         .expect("failed to build Pulse Run")
-        .run(|app, event| {
-            if let RunEvent::Reopen { .. } = event {
-                tray::show_main(app);
+        .run(|_app, _event| {
+            // Clicking the Dock icon with the window hidden (macOS only).
+            #[cfg(target_os = "macos")]
+            if let RunEvent::Reopen { .. } = _event {
+                tray::show_main(_app);
             }
         });
 }

@@ -15,7 +15,9 @@ thiserror.workspace = true
 chrono.workspace = true
 reqwest.workspace = true
 regex.workspace = true
+
 # Only for the one-time move of a key saved by older versions in the macOS Keychain.
+[target.'cfg(target_os = "macos")'.dependencies]
 keyring = { version = "3.6", features = ["apple-native"] }
 
 [dev-dependencies]
