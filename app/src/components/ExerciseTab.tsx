@@ -1003,7 +1003,7 @@ function LoadingSkeleton() {
   );
 }
 
-export function ExerciseTab({ theme, onOpenSettings }: { theme: ThemeName; onOpenSettings: () => void }) {
+export function ExerciseTab({ theme, onOpenSettings }: { theme: ThemeName; onOpenSettings: (section?: string) => void }) {
   const { t } = useTranslation();
   const { data, isLoading, isError, error } = useQuery({
     queryKey: ['exerciseDashboard', 28],
@@ -1016,7 +1016,7 @@ export function ExerciseTab({ theme, onOpenSettings }: { theme: ThemeName; onOpe
   return (
     <div className="ex-stack">
       <SyncBar />
-      <ScreeningBanner onOpen={onOpenSettings} />
+      <ScreeningBanner onOpen={() => onOpenSettings('screening')} />
       {isLoading && <LoadingSkeleton />}
       {isError && (
         <div className="chart-card" role="alert" style={{ color: 'var(--bad)' }}>{t('today.loadError', { error: errorText(error) })}</div>

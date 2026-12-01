@@ -36,7 +36,8 @@ function ScreeningStep({ onPlan, onSkipPlan, onBack, headingRef }: {
   const { t } = useTranslation();
   const { data, isLoading, isError, error } = useQuery({ queryKey: SCREENING_KEY, queryFn: api.screeningStatus });
   const [done, setDone] = useState<ScreeningUpdated | null>(null);
-  const status = done?.status ?? data;
+  // The cache, not `done`: recording the doctor's OK under the result updates it after submitting.
+  const status = data ?? done?.status;
 
   return (
     <section className="chart-card">

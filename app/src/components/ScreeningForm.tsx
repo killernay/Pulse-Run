@@ -15,6 +15,8 @@ import {
   type ScreeningStatus,
   type ScreeningUpdated,
 } from '../api';
+import { fmtDate } from '../i18n/format';
+import { localToday } from './TrainingTab';
 
 export const SCREENING_KEY = ['screening'] as const;
 
@@ -32,9 +34,56 @@ const fieldset: React.CSSProperties = { border: 0, padding: 0, margin: 0 };
 const checkRow: React.CSSProperties = { display: 'flex', alignItems: 'flex-start', gap: 8, cursor: 'pointer' };
 const checkBox: React.CSSProperties = { accentColor: 'var(--brand)', marginTop: 4 };
 
-/** What the latest Screening means for training: headline, why, advice. */
+/**
+ * Records the doctor's OK right under a result that blocks training, so the plan opens
+ * at once instead of sending the user to Settings.
+ */
+function ClearanceNow({ status, onSaved }: { status: ScreeningStatus; onSaved: (u: ScreeningUpdated) => void }) {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const id = useId();
+  const today = localToday();
+  // A symptom-driven result needs a doctor's OK given on or after that Screening.
+  const min = status.decision.counted_symptoms.length > 0 ? status.latest?.day : undefined;
+  const [day, setDay] = useState(today);
+  const save = useMutation({
+    mutationFn: api.screeningRecordClearance,
+    onSuccess: (u) => {
+      qc.setQueryData(SCREENING_KEY, u.status);
+      qc.invalidateQueries({ queryKey: ['plan'] });
+      qc.invalidateQueries({ queryKey: ['onboarding'] });
+      onSaved(u);
+    },
+  });
+  const future = day > today;
+  const beforeSymptoms = min != null && day !== '' && day < min;
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--border)' }}>
+      <p style={{ fontWeight: 600 }}>{t('screening.clearNow.title')}</p>
+      <p className="field-help">{t('screening.clearNow.help')}</p>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+        <div className="field" style={{ maxWidth: 220 }}>
+          <label className="field-label" htmlFor={id}>{t('screening.settings.clearanceDate')}</label>
+          <input id={id} className="form-input" type="date" min={min} max={today} value={day} aria-invalid={future || beforeSymptoms} onChange={(e) => setDay(e.target.value)} />
+        </div>
+        <button type="button" className="btn-primary" disabled={!day || future || beforeSymptoms || save.isPending} aria-busy={save.isPending} onClick={() => save.mutate(day)}>
+          {t('screening.clearNow.save')}
+        </button>
+      </div>
+      {future && <span className="field-help status-bad">{t('screening.settings.clearanceFuture')}</span>}
+      {beforeSymptoms && <span className="field-help status-bad">{t('screening.clearNow.afterSymptoms', { date: fmtDate(min) })}</span>}
+      {save.isError && <span className="status-bad" role="alert">{errorText(save.error)}</span>}
+    </div>
+  );
+}
+
+/**
+ * What the latest Screening means for training: headline, why, advice. A result that blocks
+ * training also lets the user record the doctor's OK in place.
+ */
 export function ScreeningResult({ status }: { status: ScreeningStatus }) {
   const { t } = useTranslation();
+  const [saved, setSaved] = useState<ScreeningUpdated | null>(null);
   const d = status.decision;
   if (!d.headline || !d.reason) return null;
   return (
@@ -43,11 +92,13 @@ export function ScreeningResult({ status }: { status: ScreeningStatus }) {
       <p className="field-help">{t(`screening.reason.${d.reason}`)}</p>
       {!d.plan_allowed && <p>{t('screening.noPlan')}</p>}
       {d.plan_allowed && !d.strides_allowed && <p>{t('screening.stridesOff')}</p>}
+      {saved && <p className="status-good">{t(saved.plan_seeded ? 'screening.clearNow.seeded' : 'screening.clearNow.saved')}</p>}
       {d.advice.length > 0 && (
         <ul style={{ margin: '6px 0 0', paddingLeft: 20 }}>
           {d.advice.map((a) => <li key={a}>{t(`screening.advice.${a}`)}</li>)}
         </ul>
       )}
+      {!d.plan_allowed && <ClearanceNow status={status} onSaved={setSaved} />}
     </div>
   );
 }
@@ -100,6 +151,8 @@ export function ScreeningForm({ initial, newSymptom = false, onDone }: {
 }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
+  // Follows the cache, so recording the doctor's OK below the result updates it.
+  const { data: live } = useQuery({ queryKey: SCREENING_KEY, queryFn: api.screeningStatus });
   const [active, setActive] = useState<'yes' | 'no' | null>(initial ? (initial.active ? 'yes' : 'no') : null);
   const [conditions, setConditions] = useState(initial?.conditions ?? []);
   const [symptoms, setSymptoms] = useState(initial?.symptoms ?? []);
@@ -166,7 +219,7 @@ export function ScreeningForm({ initial, newSymptom = false, onDone }: {
       />
       <p className="field-help">{t('screening.disclaimer')}</p>
       {submit.isError && <p className="notice notice-bad" role="alert">{errorText(submit.error)}</p>}
-      {submit.isSuccess && <ScreeningResult status={submit.data.status} />}
+      {submit.isSuccess && <ScreeningResult status={live ?? submit.data.status} />}
       <div>
         <button type="submit" className="btn-primary" disabled={submit.isPending} aria-busy={submit.isPending}>
           <ClipboardCheck size={16} aria-hidden />

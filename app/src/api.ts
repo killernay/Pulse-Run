@@ -1177,7 +1177,8 @@ async function devFallback(cmd: string, args: Record<string, unknown>): Promise<
   }
 }
 
-// Browser-dev Screening: keeps answers in memory; the decision is a canned "no doctor needed".
+// Browser-dev Screening: keeps answers in memory and follows the ACSM branches roughly (no
+// 12-month expiry), so the blocking result and the doctor's OK can be exercised.
 let screeningMock: ScreeningStatus = {
   latest: null,
   clearance: null,
@@ -1188,23 +1189,38 @@ let screeningMock: ScreeningStatus = {
   },
 };
 
+function mockDecision(latest: ScreeningRecord, clearance: ClearanceInfo | null): ScreeningDecision {
+  const a = latest.answers;
+  const counted = a.symptoms.filter((s) => s !== 'palp_known_af');
+  const disease = a.conditions.length > 0;
+  const outcome: ScreeningOutcome = counted.length
+    ? a.active ? 'stop_and_see' : 'before_any'
+    : disease ? (a.active ? 'before_vigorous' : 'before_any') : 'none';
+  const reason = `${a.active ? 'active' : 'inactive'}_${counted.length ? 'symptoms' : disease ? 'disease' : 'healthy'}` as ScreeningReason;
+  const cleared = !!clearance && (counted.length === 0 || clearance.day >= latest.day);
+  const blocked = (outcome === 'stop_and_see' || outcome === 'before_any') && !cleared;
+  const headline: ScreeningHeadline = blocked
+    ? outcome === 'stop_and_see' ? 'stop' : 'see_doctor_first'
+    : outcome === 'before_vigorous' && !cleared ? 'moderate' : cleared && outcome !== 'none' ? 'cleared' : 'ok';
+  return {
+    outcome, reason, headline, counted_symptoms: counted, cleared: !!clearance, cleared_for_outcome: cleared,
+    plan_allowed: !blocked, push_allowed: !blocked, max_intensity: blocked ? null : a.intensity,
+    strides_allowed: !blocked && (outcome === 'none' || cleared), advice: a.advisory, rescreen: null,
+  };
+}
+
 async function screeningDevFallback(cmd: string, args: Record<string, unknown>): Promise<unknown> {
   await delay(200);
   const today = localIso(new Date()).slice(0, 10);
   if (cmd === 'screening_submit') {
     const answers = args.answers as ScreeningAnswers;
-    screeningMock = {
-      ...screeningMock,
-      latest: { id: (screeningMock.latest?.id ?? 0) + 1, day: today, answers, outcome: 'none', new_symptom: !!args.new_symptom },
-      decision: {
-        ...screeningMock.decision,
-        outcome: 'none', reason: answers.active ? 'active_healthy' : 'inactive_healthy', headline: 'ok',
-        plan_allowed: true, push_allowed: true, max_intensity: answers.intensity, strides_allowed: true, advice: answers.advisory, rescreen: null,
-      },
-    };
+    const latest: ScreeningRecord = { id: (screeningMock.latest?.id ?? 0) + 1, day: today, answers, outcome: 'none', new_symptom: !!args.new_symptom };
+    const decision = mockDecision(latest, screeningMock.clearance);
+    screeningMock = { ...screeningMock, latest: { ...latest, outcome: decision.outcome ?? 'none' }, decision };
   } else if (cmd === 'screening_record_clearance') {
     const day = String(args.day);
-    screeningMock = { ...screeningMock, clearance: { day, expires: day, valid: true, expired: false, symptoms_changed: false } };
+    const clearance = { day, expires: day, valid: true, expired: false, symptoms_changed: false };
+    screeningMock = { ...screeningMock, clearance, decision: screeningMock.latest ? mockDecision(screeningMock.latest, clearance) : screeningMock.decision };
   }
   if (cmd === 'screening_status') return screeningMock;
   devBus.emit('data://changed', { source: 'screening' } satisfies DataChanged);

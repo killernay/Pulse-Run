@@ -1016,7 +1016,7 @@
     },
     "headline": {
       "stop": "Stop exercising and see a doctor first",
-      "see_doctor_first": "See a doctor and get an HR cap before starting. No plan yet",
+      "see_doctor_first": "See a doctor and get an HR cap before you start training",
       "moderate_only": "No hard exercise until a doctor's OK: the plan stays moderate",
       "moderate": "A moderate plan is fine",
       "cleared": "Your doctor's OK covers this: a plan is fine",
@@ -1035,13 +1035,21 @@
       "pregnancy": "Pregnant: ask your obstetrician how hard you may exercise.",
       "illness": "Unwell: rest until you feel better, then start again gently."
     },
-    "noPlan": "No training plan until a doctor's OK. When you have it, record it in Settings → Pre-exercise screening.",
+    "noPlan": "No new plan and no sending to Garmin until a doctor's OK; an existing plan is kept.",
+    "clearNow": {
+      "title": "Already have your doctor's OK to train?",
+      "help": "Record the date your doctor cleared you. The app creates the plan (or turns sending to Garmin back on) at once. The OK lasts 12 months, or until you report a new or worse symptom. Only record it if your doctor really said so.",
+      "save": "My doctor cleared me: save",
+      "afterSymptoms": "Because of the symptoms you reported, the doctor's OK must be on or after {{date}}",
+      "seeded": "Saved. Your training plan is ready on the Plan page.",
+      "saved": "Saved. You can now see the plan and send it to Garmin on the Plan page."
+    },
     "stridesOff": "Strides stay out of the plan until a doctor's OK.",
     "banner": {
       "never_screened": "Answer the pre-exercise screening before training.",
       "twelve_months": "It's been 12 months since your last screening. Answer it again.",
       "conditions_changed": "Your conditions changed in your profile. Answer the screening again.",
-      "blocked": "Your screening says to see a doctor before training, so sending to Garmin is off.",
+      "blocked": "Your screening says to see a doctor before training, so sending to Garmin is off. If your doctor has cleared you, record it in the screening.",
       "open": "Open screening"
     },
     "settings": {

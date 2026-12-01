@@ -150,7 +150,7 @@ function planSubtitle(data: PlanData): string {
   return parts.join(' · ');
 }
 
-export function TrainingTab({ onOpenSettings }: { onOpenSettings: () => void }) {
+export function TrainingTab({ onOpenSettings }: { onOpenSettings: (section?: string) => void }) {
   const { t } = useTranslation();
   const { data, isLoading, isError, error } = useQuery({ queryKey: ['plan'], queryFn: api.planGet });
   const { data: onboarding } = useQuery({ queryKey: ['onboarding'], queryFn: api.onboardingStatus });
@@ -163,7 +163,7 @@ export function TrainingTab({ onOpenSettings }: { onOpenSettings: () => void }) 
     const rideWaits = data.sport.primary === 'ride' && !data.sport.ride_zones;
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-        <ScreeningBanner onOpen={onOpenSettings} />
+        <ScreeningBanner onOpen={() => onOpenSettings('screening')} />
         <div className="chart-card">
           <Empty>{t('plan.empty')}</Empty>
           {rideWaits && <RideZonesNeeded onOpenSettings={onOpenSettings} />}
@@ -183,7 +183,7 @@ export function TrainingTab({ onOpenSettings }: { onOpenSettings: () => void }) 
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-      <ScreeningBanner onOpen={onOpenSettings} />
+      <ScreeningBanner onOpen={() => onOpenSettings('screening')} />
       <div className="chart-card">
         <div className="chart-header">
           <div className="chart-title-group">

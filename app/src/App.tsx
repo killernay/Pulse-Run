@@ -106,9 +106,18 @@ export function App() {
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  const navigate = (p: Page) => {
+  /** Opens `p`; with `section`, scrolls to and focuses the element with that id instead of the title. */
+  const navigate = (p: Page, section?: string) => {
     setPage(p);
-    requestAnimationFrame(() => headingRef.current?.focus());
+    requestAnimationFrame(() => {
+      const target = section ? document.getElementById(section) : null;
+      if (target) {
+        target.scrollIntoView({ block: 'start' });
+        target.focus({ preventScroll: true });
+      } else {
+        headingRef.current?.focus();
+      }
+    });
   };
 
   if (wizard === 'unknown') return <div className="onb" aria-busy="true" />;
@@ -128,9 +137,9 @@ export function App() {
               <p className="page-sub">{t(`nav.${page}.subtitle`)}</p>
             </div>
           </header>
-          {page === 'exercise' && <ExerciseTab theme={theme} onOpenSettings={() => navigate('settings')} />}
+          {page === 'exercise' && <ExerciseTab theme={theme} onOpenSettings={(s) => navigate('settings', s)} />}
           {page === 'recovery' && <RecoveryPage theme={theme} />}
-          {page === 'plan' && <TrainingTab onOpenSettings={() => navigate('settings')} />}
+          {page === 'plan' && <TrainingTab onOpenSettings={(s) => navigate('settings', s)} />}
           {page === 'doctor' && <DoctorReportTab />}
           {page === 'settings' && <SettingsPage />}
         </div>

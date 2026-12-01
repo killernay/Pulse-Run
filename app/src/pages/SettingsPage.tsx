@@ -150,9 +150,16 @@ function ScreeningSection() {
   const { t } = useTranslation();
   const { data, isError, error } = useQuery({ queryKey: SCREENING_KEY, queryFn: api.screeningStatus });
   const [mode, setMode] = useState<'closed' | 'redo' | 'symptom'>('closed');
+  const [submitted, setSubmitted] = useState(false);
   const latest = data?.latest;
+  const toggle = (m: 'redo' | 'symptom') => {
+    setMode(mode === m ? 'closed' : m);
+    setSubmitted(false);
+  };
+  // A blocking result offers the doctor's OK right under it; the separate row would repeat it.
+  const inlineClearance = !!latest && !data?.decision.plan_allowed && (mode === 'closed' || submitted);
   return (
-    <section className="chart-card" aria-labelledby="set-screening">
+    <section className="chart-card" id="screening" tabIndex={-1} style={{ outline: 'none' }} aria-labelledby="set-screening">
       <CardHeader icon={<ClipboardCheck size={18} color="var(--text-muted)" />} title={t('screening.title')} subtitle={t('screening.settings.subtitle')} />
       {isError && <p className="notice notice-bad" role="alert">{errorText(error)}</p>}
       <div className="settings-row">
@@ -164,11 +171,11 @@ function ScreeningSection() {
           {data?.decision.rescreen && <div className="status-warn">{t(`screening.banner.${data.decision.rescreen}`)}</div>}
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button type="button" className="btn" aria-expanded={mode === 'redo'} onClick={() => setMode(mode === 'redo' ? 'closed' : 'redo')}>
+          <button type="button" className="btn" aria-expanded={mode === 'redo'} onClick={() => toggle('redo')}>
             {latest ? t('screening.settings.redo') : t('screening.settings.start')}
           </button>
           {latest && (
-            <button type="button" className="btn" aria-expanded={mode === 'symptom'} onClick={() => setMode(mode === 'symptom' ? 'closed' : 'symptom')}>
+            <button type="button" className="btn" aria-expanded={mode === 'symptom'} onClick={() => toggle('symptom')}>
               {t('screening.settings.newSymptom')}
             </button>
           )}
@@ -176,9 +183,9 @@ function ScreeningSection() {
       </div>
       {mode === 'closed' && data && <ScreeningResult status={data} />}
       {mode !== 'closed' && (
-        <ScreeningForm key={mode} initial={latest?.answers} newSymptom={mode === 'symptom'} />
+        <ScreeningForm key={mode} initial={latest?.answers} newSymptom={mode === 'symptom'} onDone={() => setSubmitted(true)} />
       )}
-      <ClearanceRow />
+      {!inlineClearance && <ClearanceRow />}
     </section>
   );
 }
