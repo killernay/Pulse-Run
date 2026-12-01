@@ -1,0 +1,25 @@
+[package]
+name = "pulse-run-app"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Pulse Run desktop app (Tauri 2)"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+garmin = { path = "../crates/garmin" }
+store = { path = "../crates/store" }
+core = { path = "../crates/core" }
+sync = { path = "../crates/sync" }
+ai = { path = "../crates/ai" }
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
+tauri-plugin-notification = "2"
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+serde.workspace = true
+serde_json.workspace = true
+chrono.workspace = true
+tokio.workspace = true

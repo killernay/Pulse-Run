@@ -1,0 +1,24 @@
+[package]
+name = "core"
+version = "0.1.0"
+edition = "2024"
+
+# The package stays `core` (`cargo test -p core`), but a library named `core`
+# would shadow the built-in `core` crate in every dependent and break macro
+# expansions that use `::core::…` paths (thiserror, serde, …).
+[lib]
+name = "pulse_core"
+
+[dependencies]
+store = { path = "../store" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+chrono = { workspace = true }
+quick-xml = "0.42"
+zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+
+[dev-dependencies]
+# Parity tool only: reads the previous app's database read-only. Same version as `store`.
+rusqlite = { version = "0.43", features = ["bundled"] }
+tempfile = { workspace = true }

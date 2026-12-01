@@ -1,0 +1,38 @@
+{
+  "userProfilePk": 2000002,
+  "hrvSummary": {
+    "calendarDate": "2026-11-21",
+    "weeklyAvg": null,
+    "lastNightAvg": 42,
+    "lastNight5MinHigh": 61,
+    "baseline": null,
+    "status": "NONE",
+    "feedbackPhrase": "ONBOARDING_1",
+    "createTimeStamp": "2026-11-20T23:10:00.000"
+  },
+  "hrvReadings": [
+    {
+      "hrvValue": 40,
+      "readingTimeGMT": "2026-11-20T16:00:00.0",
+      "readingTimeLocal": "2026-11-20T23:00:00.0"
+    },
+    {
+      "hrvValue": 41,
+      "readingTimeGMT": "2026-11-20T16:01:00.0",
+      "readingTimeLocal": "2026-11-20T23:01:00.0"
+    },
+    {
+      "hrvValue": 42,
+      "readingTimeGMT": "2026-11-20T16:02:00.0",
+      "readingTimeLocal": "2026-11-20T23:02:00.0"
+    }
+  ],
+  "startTimestampGMT": "2026-11-20T15:30:00.0",
+  "endTimestampGMT": "2026-11-20T22:45:00.0",
+  "startTimestampLocal": "2026-11-20T22:30:00.0",
+  "endTimestampLocal": "2026-11-21T05:45:00.0",
+  "sleepStartTimestampGMT": "2026-11-20T15:30:00.0",
+  "sleepEndTimestampGMT": "2026-11-20T22:45:00.0",
+  "sleepStartTimestampLocal": "2026-11-20T22:30:00.0",
+  "sleepEndTimestampLocal": "2026-11-21T05:45:00.0"
+}

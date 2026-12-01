@@ -1,0 +1,13 @@
+{"source": "Example Hospital check-up",
+ "panels": [
+  {"collected_on": "2026-04-15", "results": [
+     {"key": "hb", "name": "Hemoglobin", "value": 13.0, "unit": "g/dL", "ref_low": 13.4, "ref_high": 16.2},
+     {"key": "tsh", "name": "TSH", "value": 3.0, "unit": "mIU/L", "ref_low": 0.27, "ref_high": 4.2}]},
+  {"collected_on": "2026-11-16", "notes": ["ECG: Normal sinus rhythm"], "results": [
+     {"key": "hb", "name": "Hemoglobin", "value": 11.6, "unit": "g/dL", "ref_low": 13.4, "ref_high": 16.2},
+     {"key": "mcv", "name": "MCV", "value": 70.4, "unit": "fL", "ref_low": 80, "ref_high": 100},
+     {"key": "rbc", "name": "RBC", "value": "6.02", "unit": "10^6/uL", "ref_low": 4.5, "ref_high": 5.9},
+     {"key": "creatinine", "name": "Creatinine", "value": 1.1, "unit": "mg/dL", "ref_low": 0.7, "ref_high": 1.2},
+     {"key": "tsh", "name": "TSH", "value": 5.4, "unit": "mIU/L", "ref_low": 0.27, "ref_high": 4.2},
+     {"key": "ldl", "name": "LDL", "value": 112, "unit": "mg/dL", "ref_high": 130}]}
+ ]}

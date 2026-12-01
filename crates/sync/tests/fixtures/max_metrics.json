@@ -1,0 +1,17 @@
+[
+  {
+    "userId": 1,
+    "generic": {
+      "calendarDate": "2026-11-22",
+      "vo2MaxPreciseValue": 41.37,
+      "vo2MaxValue": 41.0,
+      "fitnessAge": null,
+      "fitnessAgeDescription": null,
+      "maxMetCategory": 0,
+      "sport": "RUNNING",
+      "subSport": "GENERIC"
+    },
+    "cycling": null,
+    "heatAltitudeAcclimation": null
+  }
+]

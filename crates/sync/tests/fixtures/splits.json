@@ -1,0 +1,73 @@
+{
+  "activityId": 21000000001,
+  "lapDTOs": [
+    {
+      "lapIndex": 1,
+      "messageIndex": 0,
+      "startTimeGMT": "2026-11-20T23:05:10.0",
+      "intensityType": "INTERVAL",
+      "duration": 900.1,
+      "elapsedDuration": 900.1,
+      "movingDuration": 900.1,
+      "distance": 1000.0,
+      "averageSpeed": 1.1109876680368849,
+      "averageMovingSpeed": 1.1109876680368849,
+      "averageHR": 112.0,
+      "maxHR": 124.0,
+      "averageRunCadence": 128.4,
+      "maxRunCadence": 170.0,
+      "calories": 60.0,
+      "bmrCalories": 15.0,
+      "elevationGain": 2.0,
+      "elevationLoss": 3.0,
+      "lengthDTOs": [],
+      "connectIQMeasurement": [],
+      "strideLength": 78.5,
+      "groundContactTime": 342.0,
+      "verticalOscillation": 6.9,
+      "verticalRatio": 8.8,
+      "groundContactBalanceLeft": 50.4,
+      "averagePower": 140.0,
+      "maxPower": 380.0,
+      "normalizedPower": 150.0
+    },
+    {
+      "lapIndex": 2,
+      "messageIndex": 1,
+      "startTimeGMT": "2026-11-20T23:05:10.0",
+      "intensityType": "INTERVAL",
+      "duration": 930.1,
+      "elapsedDuration": 930.1,
+      "movingDuration": 930.1,
+      "distance": 1050.5,
+      "averageSpeed": 1.1294484464036125,
+      "averageMovingSpeed": 1.1294484464036125,
+      "averageHR": 123.0,
+      "maxHR": 131.0,
+      "averageRunCadence": 136.6,
+      "maxRunCadence": 170.0,
+      "calories": 60.0,
+      "bmrCalories": 15.0,
+      "elevationGain": 2.0,
+      "elevationLoss": 3.0,
+      "lengthDTOs": [],
+      "connectIQMeasurement": [],
+      "strideLength": null,
+      "groundContactTime": null,
+      "verticalOscillation": null,
+      "verticalRatio": null,
+      "averagePower": 160.0
+    }
+  ],
+  "eventDTOs": [
+    {
+      "startTimeGMT": "2026-11-20T23:05:10.0",
+      "startTimeGMTDoubleValue": 1795215910000.0,
+      "sectionTypeDTO": {
+        "id": 1,
+        "key": "TIMER_TRIGGER",
+        "sectionTypeKey": "TIMER_TRIGGER"
+      }
+    }
+  ]
+}

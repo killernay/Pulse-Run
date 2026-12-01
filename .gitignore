@@ -1,0 +1,55 @@
+# ---------------------------------------------------------------- build output
+target/
+node_modules/
+dist/
+/src-tauri/gen/
+.vite/
+coverage/
+*.tsbuildinfo
+*.dmg
+
+# ---------------------------------------------------------------- secrets
+# Garmin tokens and the OpenRouter key live in the app data dir; these catch copies.
+.secrets/
+garmin_tokens.json
+openrouter_key
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p8
+*.p12
+*.pfx
+*.keystore
+*.mobileprovision
+*.provisionprofile
+
+# ---------------------------------------------------------------- personal health data
+# App database (pulse.db) and SQLite side files.
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+/data/
+# Apple Health exports, ECG CSVs, lab PDFs, doctor reports.
+export.zip
+export.xml
+export_cda.xml
+apple_health_export/
+electrocardiograms/
+*.pdf
+
+# ---------------------------------------------------------------- OS / editors / logs
+.DS_Store
+._*
+.idea/
+.vscode/
+*.swp
+*~
+*.log
+npm-debug.log*

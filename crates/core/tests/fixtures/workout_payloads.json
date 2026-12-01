@@ -1,0 +1,1559 @@
+{
+ "rw3x10": {
+  "workoutName": "AF Base · RW 3/1 x10",
+  "description": "Run 3' easy / walk 1'. Easy = full sentences. Over 150 bpm: stop and walk, check ECG. Watch HR alert 115-133; keep lap average <= 128.",
+  "sportType": {
+   "sportTypeId": 1,
+   "sportTypeKey": "running",
+   "displayOrder": 1
+  },
+  "estimatedDurationInSecs": 3000,
+  "workoutSegments": [
+   {
+    "segmentOrder": 1,
+    "sportType": {
+     "sportTypeId": 1,
+     "sportTypeKey": "running",
+     "displayOrder": 1
+    },
+    "workoutSteps": [
+     {
+      "type": "ExecutableStepDTO",
+      "stepOrder": 1,
+      "stepType": {
+       "stepTypeId": 1,
+       "stepTypeKey": "warmup",
+       "displayOrder": 1
+      },
+      "endCondition": {
+       "conditionTypeId": 2,
+       "conditionTypeKey": "time",
+       "displayOrder": 2,
+       "displayable": true
+      },
+      "endConditionValue": 300.0,
+      "targetType": {
+       "workoutTargetTypeId": 1,
+       "workoutTargetTypeKey": "no.target",
+       "displayOrder": 1
+      }
+     },
+     {
+      "type": "RepeatGroupDTO",
+      "stepOrder": 2,
+      "stepType": {
+       "stepTypeId": 6,
+       "stepTypeKey": "repeat",
+       "displayOrder": 6
+      },
+      "numberOfIterations": 10,
+      "smartRepeat": false,
+      "endCondition": {
+       "conditionTypeId": 7,
+       "conditionTypeKey": "iterations",
+       "displayOrder": 7,
+       "displayable": false
+      },
+      "endConditionValue": 10.0,
+      "workoutSteps": [
+       {
+        "type": "ExecutableStepDTO",
+        "stepOrder": 3,
+        "stepType": {
+         "stepTypeId": 3,
+         "stepTypeKey": "interval",
+         "displayOrder": 3
+        },
+        "endCondition": {
+         "conditionTypeId": 2,
+         "conditionTypeKey": "time",
+         "displayOrder": 2,
+         "displayable": true
+        },
+        "endConditionValue": 180.0,
+        "targetType": {
+         "workoutTargetTypeId": 4,
+         "workoutTargetTypeKey": "heart.rate.zone",
+         "displayOrder": 4
+        },
+        "targetValueOne": 115.0,
+        "targetValueTwo": 133.0
+       },
+       {
+        "type": "ExecutableStepDTO",
+        "stepOrder": 4,
+        "stepType": {
+         "stepTypeId": 4,
+         "stepTypeKey": "recovery",
+         "displayOrder": 4
+        },
+        "endCondition": {
+         "conditionTypeId": 2,
+         "conditionTypeKey": "time",
+         "displayOrder": 2,
+         "displayable": true
+        },
+        "endConditionValue": 60.0,
+        "targetType": {
+         "workoutTargetTypeId": 1,
+         "workoutTargetTypeKey": "no.target",
+         "displayOrder": 1
+        }
+       }
+      ]
+     },
+     {
+      "type": "ExecutableStepDTO",
+      "stepOrder": 5,
+      "stepType": {
+       "stepTypeId": 2,
+       "stepTypeKey": "cooldown",
+       "displayOrder": 2
+      },
+      "endCondition": {
+       "conditionTypeId": 2,
+       "conditionTypeKey": "time",
+       "displayOrder": 2,
+       "displayable": true
+      },
+      "endConditionValue": 300.0,
+      "targetType": {
+       "workoutTargetTypeId": 1,
+       "workoutTargetTypeKey": "no.target",
+       "displayOrder": 1
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "rw4x9": {
+  "workoutName": "AF Base · RW 4/1 x9",
+  "description": "Run 4' easy / walk 1'. Watch HR alert 115-133; keep lap average <= 128.",
+  "sportType": {
+   "sportTypeId": 1,
+   "sportTypeKey": "running",
+   "displayOrder": 1
+  },
+  "estimatedDurationInSecs": 3300,
+  "workoutSegments": [
+   {
+    "segmentOrder": 1,
+    "sportType": {
+     "sportTypeId": 1,
+     "sportTypeKey": "running",
+     "displayOrder": 1
+    },
+    "workoutSteps": [
+     {
+      "type": "ExecutableStepDTO",
+      "stepOrder": 1,
+      "stepType": {
+       "stepTypeId": 1,
+       "stepTypeKey": "warmup",
+       "displayOrder": 1
+      },
+      "endCondition": {
+       "conditionTypeId": 2,
+       "conditionTypeKey": "time",
+       "displayOrder": 2,
+       "displayable": true
+      },
+      "endConditionValue": 300.0,
+      "targetType": {
+       "workoutTargetTypeId": 1,
+       "workoutTargetTypeKey": "no.target",
+       "displayOrder": 1
+      }
+     },
+     {
+      "type": "RepeatGroupDTO",
+      "stepOrder": 2,
+      "stepType": {
+       "stepTypeId": 6,
+       "stepTypeKey": "repeat",
+       "displayOrder": 6
+      },
+      "numberOfIterations": 9,
+      "smartRepeat": false,
+      "endCondition": {
+       "conditionTypeId": 7,
+       "conditionTypeKey": "iterations",
+       "displayOrder": 7,
+       "displayable": false
+      },
+      "endConditionValue": 9.0,
+      "workoutSteps": [
+       {
+        "type": "ExecutableStepDTO",
+        "stepOrder": 3,
+        "stepType": {
+         "stepTypeId": 3,
+         "stepTypeKey": "interval",
+         "displayOrder": 3
+        },
+        "endCondition": {
+         "conditionTypeId": 2,
+         "conditionTypeKey": "time",
+         "displayOrder": 2,
+         "displayable": true
+        },
+        "endConditionValue": 240.0,
+        "targetType": {
+         "workoutTargetTypeId": 4,
+         "workoutTargetTypeKey": "heart.rate.zone",
+         "displayOrder": 4
+        },
+        "targetValueOne": 115.0,
+        "targetValueTwo": 133.0
+       },
+       {
+        "type": "ExecutableStepDTO",
+        "stepOrder": 4,
+        "stepType": {
+         "stepTypeId": 4,
+         "stepTypeKey": "recovery",
+         "displayOrder": 4
+        },
+        "endCondition": {
+         "conditionTypeId": 2,
+         "conditionTypeKey": "time",
+         "displayOrder": 2,
+         "displayable": true
+        },
+        "endConditionValue": 60.0,
+        "targetType": {
+         "workoutTargetTypeId": 1,
+         "workoutTargetTypeKey": "no.target",
+         "displayOrder": 1
+        }
+       }
+      ]
+     },
+     {
+      "type": "ExecutableStepDTO",
+      "stepOrder": 5,
+      "stepType": {
+       "stepTypeId": 2,
+       "stepTypeKey": "cooldown",
+       "displayOrder": 2
+      },
+      "endCondition": {
+       "conditionTypeId": 2,
+       "conditionTypeKey": "time",
+       "displayOrder": 2,
+       "displayable": true
+      },
+      "endConditionValue": 300.0,
+      "targetType": {
+       "workoutTargetTypeId": 1,
+       "workoutTargetTypeKey": "no.target",
+       "displayOrder": 1
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "rw5x8": {
+  "workoutName": "AF Base · RW 5/1 x8",
+  "description": "Run 5' easy / walk 1'. Watch HR alert 115-133; keep lap average <= 128.",
+  "sportType": {
+   "sportTypeId": 1,
+   "sportTypeKey": "running",
+   "displayOrder": 1
+  },
+  "estimatedDurationInSecs": 3480,
+  "workoutSegments": [
+   {
+    "segmentOrder": 1,
+    "sportType": {
+     "sportTypeId": 1,
+     "sportTypeKey": "running",
+     "displayOrder": 1
+    },
+    "workoutSteps": [
+     {
+      "type": "ExecutableStepDTO",
+      "stepOrder": 1,
+      "stepType": {
+       "stepTypeId": 1,
+       "stepTypeKey": "warmup",
+       "displayOrder": 1
+      },
+      "endCondition": {
+       "conditionTypeId": 2,
+       "conditionTypeKey": "time",
+       "displayOrder": 2,
+       "displayable": true
+      },
+      "endConditionValue": 300.0,
+      "targetType": {
+       "workoutTargetTypeId": 1,
+       "workoutTargetTypeKey": "no.target",
+       "displayOrder": 1
+      }
+     },
+     {
+      "type": "RepeatGroupDTO",
+      "stepOrder": 2,
+      "stepType": {
+       "stepTypeId": 6,
+       "stepTypeKey": "repeat",
+       "displayOrder": 6
+      },
+      "numberOfIterations": 8,
+      "smartRepeat": false,
+      "endCondition": {
+       "conditionTypeId": 7,
+       "conditionTypeKey": "iterations",
+       "displayOrder": 7,
+       "displayable": false
+      },
+      "endConditionValue": 8.0,
+      "workoutSteps": [
+       {
+        "type": "ExecutableStepDTO",
+        "stepOrder": 3,
+        "stepType": {
+         "stepTypeId": 3,
+         "stepTypeKey": "interval",
+         "displayOrder": 3
+        },
+        "endCondition": {
+         "conditionTypeId": 2,
+         "conditionTypeKey": "time",
+         "displayOrder": 2,
+         "displayable": true
+        },
+        "endConditionValue": 300.0,
+        "targetType": {
+         "workoutTargetTypeId": 4,
+         "workoutTargetTypeKey": "heart.rate.zone",
+         "displayOrder": 4
+        },
+        "targetValueOne": 115.0,
+        "targetValueTwo": 133.0
+       },
+       {
+        "type": "ExecutableStepDTO",
+        "stepOrder": 4,
+        "stepType": {
+         "stepTypeId": 4,
+         "stepTypeKey": "recovery",
+         "displayOrder": 4
+        },
+        "endCondition": {
+         "conditionTypeId": 2,
+         "conditionTypeKey": "time",
+         "displayOrder": 2,
+         "displayable": true
+        },
+        "endConditionValue": 60.0,
+        "targetType": {
+         "workoutTargetTypeId": 1,
+         "workoutTargetTypeKey": "no.target",
+         "displayOrder": 1
+        }
+       }
+      ]
+     },
+     {
+      "type": "ExecutableStepDTO",
+      "stepOrder": 5,
+      "stepType": {
+       "stepTypeId": 2,
+       "stepTypeKey": "cooldown",
+       "displayOrder": 2
+      },
+      "endCondition": {
+       "conditionTypeId": 2,
+       "conditionTypeKey": "time",
+       "displayOrder": 2,
+       "displayable": true
+      },
+      "endConditionValue": 300.0,
+      "targetType": {
+       "workoutTargetTypeId": 1,
+       "workoutTargetTypeKey": "no.target",
+       "displayOrder": 1
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "rw5x5": {
+  "workoutName": "AF Base · RW 5/1 x5",
+  "description": "Deload week: run 5' easy / walk 1'. Watch HR alert 115-133; keep lap average <= 128.",
+  "sportType": {
+   "sportTypeId": 1,
+   "sportTypeKey": "running",
+   "displayOrder": 1
+  },
+  "estimatedDurationInSecs": 2400,
+  "workoutSegments": [
+   {
+    "segmentOrder": 1,
+    "sportType": {
+     "sportTypeId": 1,
+     "sportTypeKey": "running",
+     "displayOrder": 1
+    },
+    "workoutSteps": [
+     {
+      "type": "ExecutableStepDTO",
+      "stepOrder": 1,
+      "stepType": {
+       "stepTypeId": 1,
+       "stepTypeKey": "warmup",
+       "displayOrder": 1
+      },
+      "endCondition": {
+       "conditionTypeId": 2,
+       "conditionTypeKey": "time",
+       "displayOrder": 2,
+       "displayable": true
+      },
+      "endConditionValue": 300.0,
+      "targetType": {
+       "workoutTargetTypeId": 1,
+       "workoutTargetTypeKey": "no.target",
+       "displayOrder": 1
+      }
+     },
+     {
+      "type": "RepeatGroupDTO",
+      "stepOrder": 2,
+      "stepType": {
+       "stepTypeId": 6,
+       "stepTypeKey": "repeat",
+       "displayOrder": 6
+      },
+      "numberOfIterations": 5,
+      "smartRepeat": false,
+      "endCondition": {
+       "conditionTypeId": 7,
+       "conditionTypeKey": "iterations",
+       "displayOrder": 7,
+       "displayable": false
+      },
+      "endConditionValue": 5.0,
+      "workoutSteps": [
+       {
+        "type": "ExecutableStepDTO",
+        "stepOrder": 3,
+        "stepType": {
+         "stepTypeId": 3,
+         "stepTypeKey": "interval",
+         "displayOrder": 3
+        },
+        "endCondition": {
+         "conditionTypeId": 2,
+         "conditionTypeKey": "time",
+         "displayOrder": 2,
+         "displayable": true
+        },
+        "endConditionValue": 300.0,
+        "targetType": {
+         "workoutTargetTypeId": 4,
+         "workoutTargetTypeKey": "heart.rate.zone",
+         "displayOrder": 4
+        },
+        "targetValueOne": 115.0,
+        "targetValueTwo": 133.0
+       },
+       {
+        "type": "ExecutableStepDTO",
+        "stepOrder": 4,
+        "stepType": {
+         "stepTypeId": 4,
+         "stepTypeKey": "recovery",
+         "displayOrder": 4
+        },
+        "endCondition": {
+         "conditionTypeId": 2,
+         "conditionTypeKey": "time",
+         "displayOrder": 2,
+         "displayable": true
+        },
+        "endConditionValue": 60.0,
+        "targetType": {
+         "workoutTargetTypeId": 1,
+         "workoutTargetTypeKey": "no.target",
+         "displayOrder": 1
+        }
+       }
+      ]
+     },
+     {
+      "type": "ExecutableStepDTO",
+      "stepOrder": 5,
+      "stepType": {
+       "stepTypeId": 2,
+       "stepTypeKey": "cooldown",
+       "displayOrder": 2
+      },
+      "endCondition": {
+       "conditionTypeId": 2,
+       "conditionTypeKey": "time",
+       "displayOrder": 2,
+       "displayable": true
+      },
+      "endConditionValue": 300.0,
+      "targetType": {
+       "workoutTargetTypeId": 1,
+       "workoutTargetTypeKey": "no.target",
+       "displayOrder": 1
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "rw5x6_strides": {
+  "workoutName": "AF Base · RW 5/1 x6 + Strides",
+  "description": "Run 5'/walk 1' x6, then 4 x 15s relaxed strides with full 90s walk. Skip strides without cardiologist OK. Watch HR alert 115-133; keep lap average <= 128.",
+  "sportType": {
+   "sportTypeId": 1,
+   "sportTypeKey": "running",
+   "displayOrder": 1
+  },
+  "estimatedDurationInSecs": 3180,
+  "workoutSegments": [
+   {
+    "segmentOrder": 1,
+    "sportType": {
+     "sportTypeId": 1,
+     "sportTypeKey": "running",
+     "displayOrder": 1
+    },
+    "workoutSteps": [
+     {
+      "type": "ExecutableStepDTO",
+      "stepOrder": 1,
+      "stepType": {
+       "stepTypeId": 1,
+       "stepTypeKey": "warmup",
+       "displayOrder": 1
+      },
+      "endCondition": {
+       "conditionTypeId": 2,
+       "conditionTypeKey": "time",
+       "displayOrder": 2,
+       "displayable": true
+      },
+      "endConditionValue": 300.0,
+      "targetType": {
+       "workoutTargetTypeId": 1,
+       "workoutTargetTypeKey": "no.target",
+       "displayOrder": 1
+      }
+     },
+     {
+      "type": "RepeatGroupDTO",
+      "stepOrder": 2,
+      "stepType": {
+       "stepTypeId": 6,
+       "stepTypeKey": "repeat",
+       "displayOrder": 6
+      },
+      "numberOfIterations": 6,
+      "smartRepeat": false,
+      "endCondition": {
+       "conditionTypeId": 7,
+       "conditionTypeKey": "iterations",
+       "displayOrder": 7,
+       "displayable": false
+      },
+      "endConditionValue": 6.0,
+      "workoutSteps": [
+       {
+        "type": "ExecutableStepDTO",
+        "stepOrder": 3,
+        "stepType": {
+         "stepTypeId": 3,
+         "stepTypeKey": "interval",
+         "displayOrder": 3
+        },
+        "endCondition": {
+         "conditionTypeId": 2,
+         "conditionTypeKey": "time",
+         "displayOrder": 2,
+         "displayable": true
+        },
+        "endConditionValue": 300.0,
+        "targetType": {
+         "workoutTargetTypeId": 4,
+         "workoutTargetTypeKey": "heart.rate.zone",
+         "displayOrder": 4
+        },
+        "targetValueOne": 115.0,
+        "targetValueTwo": 133.0
+       },
+       {
+        "type": "ExecutableStepDTO",
+        "stepOrder": 4,
+        "stepType": {
+         "stepTypeId": 4,
+         "stepTypeKey": "recovery",
+         "displayOrder": 4
+        },
+        "endCondition": {
+         "conditionTypeId": 2,
+         "conditionTypeKey": "time",
+         "displayOrder": 2,
+         "displayable": true
+        },
+        "endConditionValue": 60.0,
+        "targetType": {
+         "workoutTargetTypeId": 1,
+         "workoutTargetTypeKey": "no.target",
+         "displayOrder": 1
+        }
+       }
+      ]
+     },
+     {
+      "type": "RepeatGroupDTO",
+      "stepOrder": 5,
+      "stepType": {
+       "stepTypeId": 6,
+       "stepTypeKey": "repeat",
+       "displayOrder": 6
+      },
+      "numberOfIterations": 4,
+      "smartRepeat": false,
+      "endCondition": {
+       "conditionTypeId": 7,
+       "conditionTypeKey": "iterations",
+       "displayOrder": 7,
+       "displayable": false
+      },
+      "endConditionValue": 4.0,
+      "workoutSteps": [
+       {
+        "type": "ExecutableStepDTO",
+        "stepOrder": 6,
+        "stepType": {
+         "stepTypeId": 3,
+         "stepTypeKey": "interval",
+         "displayOrder": 3
+        },
+        "endCondition": {
+         "conditionTypeId": 2,
+         "conditionTypeKey": "time",
+         "displayOrder": 2,
+         "displayable": true
+        },
+        "endConditionValue": 15.0,
+        "targetType": {
+         "workoutTargetTypeId": 1,
+         "workoutTargetTypeKey": "no.target",
+         "displayOrder": 1
+        }
+       },
+       {
+        "type": "ExecutableStepDTO",
+        "stepOrder": 7,
+        "stepType": {
+         "stepTypeId": 4,
+         "stepTypeKey": "recovery",
+         "displayOrder": 4
+        },
+        "endCondition": {
+         "conditionTypeId": 2,
+         "conditionTypeKey": "time",
+         "displayOrder": 2,
+         "displayable": true
+        },
+        "endConditionValue": 90.0,
+        "targetType": {
+         "workoutTargetTypeId": 1,
+         "workoutTargetTypeKey": "no.target",
+         "displayOrder": 1
+        }
+       }
+      ]
+     },
+     {
+      "type": "ExecutableStepDTO",
+      "stepOrder": 8,
+      "stepType": {
+       "stepTypeId": 2,
+       "stepTypeKey": "cooldown",
+       "displayOrder": 2
+      },
+      "endCondition": {
+       "conditionTypeId": 2,
+       "conditionTypeKey": "time",
+       "displayOrder": 2,
+       "displayable": true
+      },
+      "endConditionValue": 300.0,
+      "targetType": {
+       "workoutTargetTypeId": 1,
+       "workoutTargetTypeKey": "no.target",
+       "displayOrder": 1
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "test20": {
+  "workoutName": "AF Base · Test 20' @125",
+  "description": "Continuous 20' at HR 120-128. Record average speed. Watch HR alert 120-133; keep lap average <= 128.",
+  "sportType": {
+   "sportTypeId": 1,
+   "sportTypeKey": "running",
+   "displayOrder": 1
+  },
+  "estimatedDurationInSecs": 2100,
+  "workoutSegments": [
+   {
+    "segmentOrder": 1,
+    "sportType": {
+     "sportTypeId": 1,
+     "sportTypeKey": "running",
+     "displayOrder": 1
+    },
+    "workoutSteps": [
+     {
+      "type": "ExecutableStepDTO",
+      "stepOrder": 1,
+      "stepType": {
+       "stepTypeId": 1,
+       "stepTypeKey": "warmup",
+       "displayOrder": 1
+      },
+      "endCondition": {
+       "conditionTypeId": 2,
+       "conditionTypeKey": "time",
+       "displayOrder": 2,
+       "displayable": true
+      },
+      "endConditionValue": 600.0,
+      "targetType": {
+       "workoutTargetTypeId": 1,
+       "workoutTargetTypeKey": "no.target",
+       "displayOrder": 1
+      }
+     },
+     {
+      "type": "ExecutableStepDTO",
+      "stepOrder": 2,
+      "stepType": {
+       "stepTypeId": 3,
+       "stepTypeKey": "interval",
+       "displayOrder": 3
+      },
+      "endCondition": {
+       "conditionTypeId": 2,
+       "conditionTypeKey": "time",
+       "displayOrder": 2,
+       "displayable": true
+      },
+      "endConditionValue": 1200.0,
+      "targetType": {
+       "workoutTargetTypeId": 4,
+       "workoutTargetTypeKey": "heart.rate.zone",
+       "displayOrder": 4
+      },
+      "targetValueOne": 120.0,
+      "targetValueTwo": 133.0
+     },
+     {
+      "type": "ExecutableStepDTO",
+      "stepOrder": 3,
+      "stepType": {
+       "stepTypeId": 2,
+       "stepTypeKey": "cooldown",
+       "displayOrder": 2
+      },
+      "endCondition": {
+       "conditionTypeId": 2,
+       "conditionTypeKey": "time",
+       "displayOrder": 2,
+       "displayable": true
+      },
+      "endConditionValue": 300.0,
+      "targetType": {
+       "workoutTargetTypeId": 1,
+       "workoutTargetTypeKey": "no.target",
+       "displayOrder": 1
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "long7_3": {
+  "workoutName": "AF Base · Long 7k RW 3/1",
+  "description": "Stop when 7 km reached. Watch HR alert 115-133; keep lap average <= 128.",
+  "sportType": {
+   "sportTypeId": 1,
+   "sportTypeKey": "running",
+   "displayOrder": 1
+  },
+  "estimatedDurationInSecs": 4440,
+  "workoutSegments": [
+   {
+    "segmentOrder": 1,
+    "sportType": {
+     "sportTypeId": 1,
+     "sportTypeKey": "running",
+     "displayOrder": 1
+    },
+    "workoutSteps": [
+     {
+      "type": "ExecutableStepDTO",
+      "stepOrder": 1,
+      "stepType": {
+       "stepTypeId": 1,
+       "stepTypeKey": "warmup",
+       "displayOrder": 1
+      },
+      "endCondition": {
+       "conditionTypeId": 2,
+       "conditionTypeKey": "time",
+       "displayOrder": 2,
+       "displayable": true
+      },
+      "endConditionValue": 300.0,
+      "targetType": {
+       "workoutTargetTypeId": 1,
+       "workoutTargetTypeKey": "no.target",
+       "displayOrder": 1
+      }
+     },
+     {
+      "type": "RepeatGroupDTO",
+      "stepOrder": 2,
+      "stepType": {
+       "stepTypeId": 6,
+       "stepTypeKey": "repeat",
+       "displayOrder": 6
+      },
+      "numberOfIterations": 16,
+      "smartRepeat": false,
+      "endCondition": {
+       "conditionTypeId": 7,
+       "conditionTypeKey": "iterations",
+       "displayOrder": 7,
+       "displayable": false
+      },
+      "endConditionValue": 16.0,
+      "workoutSteps": [
+       {
+        "type": "ExecutableStepDTO",
+        "stepOrder": 3,
+        "stepType": {
+         "stepTypeId": 3,
+         "stepTypeKey": "interval",
+         "displayOrder": 3
+        },
+        "endCondition": {
+         "conditionTypeId": 2,
+         "conditionTypeKey": "time",
+         "displayOrder": 2,
+         "displayable": true
+        },
+        "endConditionValue": 180.0,
+        "targetType": {
+         "workoutTargetTypeId": 4,
+         "workoutTargetTypeKey": "heart.rate.zone",
+         "displayOrder": 4
+        },
+        "targetValueOne": 115.0,
+        "targetValueTwo": 133.0
+       },
+       {
+        "type": "ExecutableStepDTO",
+        "stepOrder": 4,
+        "stepType": {
+         "stepTypeId": 4,
+         "stepTypeKey": "recovery",
+         "displayOrder": 4
+        },
+        "endCondition": {
+         "conditionTypeId": 2,
+         "conditionTypeKey": "time",
+         "displayOrder": 2,
+         "displayable": true
+        },
+        "endConditionValue": 60.0,
+        "targetType": {
+         "workoutTargetTypeId": 1,
+         "workoutTargetTypeKey": "no.target",
+         "displayOrder": 1
+        }
+       }
+      ]
+     },
+     {
+      "type": "ExecutableStepDTO",
+      "stepOrder": 5,
+      "stepType": {
+       "stepTypeId": 2,
+       "stepTypeKey": "cooldown",
+       "displayOrder": 2
+      },
+      "endCondition": {
+       "conditionTypeId": 2,
+       "conditionTypeKey": "time",
+       "displayOrder": 2,
+       "displayable": true
+      },
+      "endConditionValue": 300.0,
+      "targetType": {
+       "workoutTargetTypeId": 1,
+       "workoutTargetTypeKey": "no.target",
+       "displayOrder": 1
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "long8_3": {
+  "workoutName": "AF Base · Long 8k RW 3/1",
+  "description": "Stop when 8 km reached. Watch HR alert 115-133; keep lap average <= 128.",
+  "sportType": {
+   "sportTypeId": 1,
+   "sportTypeKey": "running",
+   "displayOrder": 1
+  },
+  "estimatedDurationInSecs": 4920,
+  "workoutSegments": [
+   {
+    "segmentOrder": 1,
+    "sportType": {
+     "sportTypeId": 1,
+     "sportTypeKey": "running",
+     "displayOrder": 1
+    },
+    "workoutSteps": [
+     {
+      "type": "ExecutableStepDTO",
+      "stepOrder": 1,
+      "stepType": {
+       "stepTypeId": 1,
+       "stepTypeKey": "warmup",
+       "displayOrder": 1
+      },
+      "endCondition": {
+       "conditionTypeId": 2,
+       "conditionTypeKey": "time",
+       "displayOrder": 2,
+       "displayable": true
+      },
+      "endConditionValue": 300.0,
+      "targetType": {
+       "workoutTargetTypeId": 1,
+       "workoutTargetTypeKey": "no.target",
+       "displayOrder": 1
+      }
+     },
+     {
+      "type": "RepeatGroupDTO",
+      "stepOrder": 2,
+      "stepType": {
+       "stepTypeId": 6,
+       "stepTypeKey": "repeat",
+       "displayOrder": 6
+      },
+      "numberOfIterations": 18,
+      "smartRepeat": false,
+      "endCondition": {
+       "conditionTypeId": 7,
+       "conditionTypeKey": "iterations",
+       "displayOrder": 7,
+       "displayable": false
+      },
+      "endConditionValue": 18.0,
+      "workoutSteps": [
+       {
+        "type": "ExecutableStepDTO",
+        "stepOrder": 3,
+        "stepType": {
+         "stepTypeId": 3,
+         "stepTypeKey": "interval",
+         "displayOrder": 3
+        },
+        "endCondition": {
+         "conditionTypeId": 2,
+         "conditionTypeKey": "time",
+         "displayOrder": 2,
+         "displayable": true
+        },
+        "endConditionValue": 180.0,
+        "targetType": {
+         "workoutTargetTypeId": 4,
+         "workoutTargetTypeKey": "heart.rate.zone",
+         "displayOrder": 4
+        },
+        "targetValueOne": 115.0,
+        "targetValueTwo": 133.0
+       },
+       {
+        "type": "ExecutableStepDTO",
+        "stepOrder": 4,
+        "stepType": {
+         "stepTypeId": 4,
+         "stepTypeKey": "recovery",
+         "displayOrder": 4
+        },
+        "endCondition": {
+         "conditionTypeId": 2,
+         "conditionTypeKey": "time",
+         "displayOrder": 2,
+         "displayable": true
+        },
+        "endConditionValue": 60.0,
+        "targetType": {
+         "workoutTargetTypeId": 1,
+         "workoutTargetTypeKey": "no.target",
+         "displayOrder": 1
+        }
+       }
+      ]
+     },
+     {
+      "type": "ExecutableStepDTO",
+      "stepOrder": 5,
+      "stepType": {
+       "stepTypeId": 2,
+       "stepTypeKey": "cooldown",
+       "displayOrder": 2
+      },
+      "endCondition": {
+       "conditionTypeId": 2,
+       "conditionTypeKey": "time",
+       "displayOrder": 2,
+       "displayable": true
+      },
+      "endConditionValue": 300.0,
+      "targetType": {
+       "workoutTargetTypeId": 1,
+       "workoutTargetTypeKey": "no.target",
+       "displayOrder": 1
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "long9_4": {
+  "workoutName": "AF Base · Long 9k RW 4/1",
+  "description": "Stop when 9 km reached. Watch HR alert 115-133; keep lap average <= 128.",
+  "sportType": {
+   "sportTypeId": 1,
+   "sportTypeKey": "running",
+   "displayOrder": 1
+  },
+  "estimatedDurationInSecs": 5700,
+  "workoutSegments": [
+   {
+    "segmentOrder": 1,
+    "sportType": {
+     "sportTypeId": 1,
+     "sportTypeKey": "running",
+     "displayOrder": 1
+    },
+    "workoutSteps": [
+     {
+      "type": "ExecutableStepDTO",
+      "stepOrder": 1,
+      "stepType": {
+       "stepTypeId": 1,
+       "stepTypeKey": "warmup",
+       "displayOrder": 1
+      },
+      "endCondition": {
+       "conditionTypeId": 2,
+       "conditionTypeKey": "time",
+       "displayOrder": 2,
+       "displayable": true
+      },
+      "endConditionValue": 300.0,
+      "targetType": {
+       "workoutTargetTypeId": 1,
+       "workoutTargetTypeKey": "no.target",
+       "displayOrder": 1
+      }
+     },
+     {
+      "type": "RepeatGroupDTO",
+      "stepOrder": 2,
+      "stepType": {
+       "stepTypeId": 6,
+       "stepTypeKey": "repeat",
+       "displayOrder": 6
+      },
+      "numberOfIterations": 17,
+      "smartRepeat": false,
+      "endCondition": {
+       "conditionTypeId": 7,
+       "conditionTypeKey": "iterations",
+       "displayOrder": 7,
+       "displayable": false
+      },
+      "endConditionValue": 17.0,
+      "workoutSteps": [
+       {
+        "type": "ExecutableStepDTO",
+        "stepOrder": 3,
+        "stepType": {
+         "stepTypeId": 3,
+         "stepTypeKey": "interval",
+         "displayOrder": 3
+        },
+        "endCondition": {
+         "conditionTypeId": 2,
+         "conditionTypeKey": "time",
+         "displayOrder": 2,
+         "displayable": true
+        },
+        "endConditionValue": 240.0,
+        "targetType": {
+         "workoutTargetTypeId": 4,
+         "workoutTargetTypeKey": "heart.rate.zone",
+         "displayOrder": 4
+        },
+        "targetValueOne": 115.0,
+        "targetValueTwo": 133.0
+       },
+       {
+        "type": "ExecutableStepDTO",
+        "stepOrder": 4,
+        "stepType": {
+         "stepTypeId": 4,
+         "stepTypeKey": "recovery",
+         "displayOrder": 4
+        },
+        "endCondition": {
+         "conditionTypeId": 2,
+         "conditionTypeKey": "time",
+         "displayOrder": 2,
+         "displayable": true
+        },
+        "endConditionValue": 60.0,
+        "targetType": {
+         "workoutTargetTypeId": 1,
+         "workoutTargetTypeKey": "no.target",
+         "displayOrder": 1
+        }
+       }
+      ]
+     },
+     {
+      "type": "ExecutableStepDTO",
+      "stepOrder": 5,
+      "stepType": {
+       "stepTypeId": 2,
+       "stepTypeKey": "cooldown",
+       "displayOrder": 2
+      },
+      "endCondition": {
+       "conditionTypeId": 2,
+       "conditionTypeKey": "time",
+       "displayOrder": 2,
+       "displayable": true
+      },
+      "endConditionValue": 300.0,
+      "targetType": {
+       "workoutTargetTypeId": 1,
+       "workoutTargetTypeKey": "no.target",
+       "displayOrder": 1
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "long10_5": {
+  "workoutName": "AF Base · Long 10k RW 5/1",
+  "description": "Stop when 10 km reached. Watch HR alert 115-133; keep lap average <= 128.",
+  "sportType": {
+   "sportTypeId": 1,
+   "sportTypeKey": "running",
+   "displayOrder": 1
+  },
+  "estimatedDurationInSecs": 6360,
+  "workoutSegments": [
+   {
+    "segmentOrder": 1,
+    "sportType": {
+     "sportTypeId": 1,
+     "sportTypeKey": "running",
+     "displayOrder": 1
+    },
+    "workoutSteps": [
+     {
+      "type": "ExecutableStepDTO",
+      "stepOrder": 1,
+      "stepType": {
+       "stepTypeId": 1,
+       "stepTypeKey": "warmup",
+       "displayOrder": 1
+      },
+      "endCondition": {
+       "conditionTypeId": 2,
+       "conditionTypeKey": "time",
+       "displayOrder": 2,
+       "displayable": true
+      },
+      "endConditionValue": 300.0,
+      "targetType": {
+       "workoutTargetTypeId": 1,
+       "workoutTargetTypeKey": "no.target",
+       "displayOrder": 1
+      }
+     },
+     {
+      "type": "RepeatGroupDTO",
+      "stepOrder": 2,
+      "stepType": {
+       "stepTypeId": 6,
+       "stepTypeKey": "repeat",
+       "displayOrder": 6
+      },
+      "numberOfIterations": 16,
+      "smartRepeat": false,
+      "endCondition": {
+       "conditionTypeId": 7,
+       "conditionTypeKey": "iterations",
+       "displayOrder": 7,
+       "displayable": false
+      },
+      "endConditionValue": 16.0,
+      "workoutSteps": [
+       {
+        "type": "ExecutableStepDTO",
+        "stepOrder": 3,
+        "stepType": {
+         "stepTypeId": 3,
+         "stepTypeKey": "interval",
+         "displayOrder": 3
+        },
+        "endCondition": {
+         "conditionTypeId": 2,
+         "conditionTypeKey": "time",
+         "displayOrder": 2,
+         "displayable": true
+        },
+        "endConditionValue": 300.0,
+        "targetType": {
+         "workoutTargetTypeId": 4,
+         "workoutTargetTypeKey": "heart.rate.zone",
+         "displayOrder": 4
+        },
+        "targetValueOne": 115.0,
+        "targetValueTwo": 133.0
+       },
+       {
+        "type": "ExecutableStepDTO",
+        "stepOrder": 4,
+        "stepType": {
+         "stepTypeId": 4,
+         "stepTypeKey": "recovery",
+         "displayOrder": 4
+        },
+        "endCondition": {
+         "conditionTypeId": 2,
+         "conditionTypeKey": "time",
+         "displayOrder": 2,
+         "displayable": true
+        },
+        "endConditionValue": 60.0,
+        "targetType": {
+         "workoutTargetTypeId": 1,
+         "workoutTargetTypeKey": "no.target",
+         "displayOrder": 1
+        }
+       }
+      ]
+     },
+     {
+      "type": "ExecutableStepDTO",
+      "stepOrder": 5,
+      "stepType": {
+       "stepTypeId": 2,
+       "stepTypeKey": "cooldown",
+       "displayOrder": 2
+      },
+      "endCondition": {
+       "conditionTypeId": 2,
+       "conditionTypeKey": "time",
+       "displayOrder": 2,
+       "displayable": true
+      },
+      "endConditionValue": 300.0,
+      "targetType": {
+       "workoutTargetTypeId": 1,
+       "workoutTargetTypeKey": "no.target",
+       "displayOrder": 1
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "long7_5": {
+  "workoutName": "AF Base · Long 7k RW 5/1",
+  "description": "Deload long run. Stop when 7 km reached. Watch HR alert 115-133; keep lap average <= 128.",
+  "sportType": {
+   "sportTypeId": 1,
+   "sportTypeKey": "running",
+   "displayOrder": 1
+  },
+  "estimatedDurationInSecs": 4200,
+  "workoutSegments": [
+   {
+    "segmentOrder": 1,
+    "sportType": {
+     "sportTypeId": 1,
+     "sportTypeKey": "running",
+     "displayOrder": 1
+    },
+    "workoutSteps": [
+     {
+      "type": "ExecutableStepDTO",
+      "stepOrder": 1,
+      "stepType": {
+       "stepTypeId": 1,
+       "stepTypeKey": "warmup",
+       "displayOrder": 1
+      },
+      "endCondition": {
+       "conditionTypeId": 2,
+       "conditionTypeKey": "time",
+       "displayOrder": 2,
+       "displayable": true
+      },
+      "endConditionValue": 300.0,
+      "targetType": {
+       "workoutTargetTypeId": 1,
+       "workoutTargetTypeKey": "no.target",
+       "displayOrder": 1
+      }
+     },
+     {
+      "type": "RepeatGroupDTO",
+      "stepOrder": 2,
+      "stepType": {
+       "stepTypeId": 6,
+       "stepTypeKey": "repeat",
+       "displayOrder": 6
+      },
+      "numberOfIterations": 10,
+      "smartRepeat": false,
+      "endCondition": {
+       "conditionTypeId": 7,
+       "conditionTypeKey": "iterations",
+       "displayOrder": 7,
+       "displayable": false
+      },
+      "endConditionValue": 10.0,
+      "workoutSteps": [
+       {
+        "type": "ExecutableStepDTO",
+        "stepOrder": 3,
+        "stepType": {
+         "stepTypeId": 3,
+         "stepTypeKey": "interval",
+         "displayOrder": 3
+        },
+        "endCondition": {
+         "conditionTypeId": 2,
+         "conditionTypeKey": "time",
+         "displayOrder": 2,
+         "displayable": true
+        },
+        "endConditionValue": 300.0,
+        "targetType": {
+         "workoutTargetTypeId": 4,
+         "workoutTargetTypeKey": "heart.rate.zone",
+         "displayOrder": 4
+        },
+        "targetValueOne": 115.0,
+        "targetValueTwo": 133.0
+       },
+       {
+        "type": "ExecutableStepDTO",
+        "stepOrder": 4,
+        "stepType": {
+         "stepTypeId": 4,
+         "stepTypeKey": "recovery",
+         "displayOrder": 4
+        },
+        "endCondition": {
+         "conditionTypeId": 2,
+         "conditionTypeKey": "time",
+         "displayOrder": 2,
+         "displayable": true
+        },
+        "endConditionValue": 60.0,
+        "targetType": {
+         "workoutTargetTypeId": 1,
+         "workoutTargetTypeKey": "no.target",
+         "displayOrder": 1
+        }
+       }
+      ]
+     },
+     {
+      "type": "ExecutableStepDTO",
+      "stepOrder": 5,
+      "stepType": {
+       "stepTypeId": 2,
+       "stepTypeKey": "cooldown",
+       "displayOrder": 2
+      },
+      "endCondition": {
+       "conditionTypeId": 2,
+       "conditionTypeKey": "time",
+       "displayOrder": 2,
+       "displayable": true
+      },
+      "endConditionValue": 300.0,
+      "targetType": {
+       "workoutTargetTypeId": 1,
+       "workoutTargetTypeKey": "no.target",
+       "displayOrder": 1
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "rw3x7": {
+  "workoutName": "AF Base · RW 3/1 x7",
+  "description": "Short first run-walk the day after an AF episode. Stop early if HR jumps without effort. Watch HR alert 115-133; keep lap average <= 128.",
+  "sportType": {
+   "sportTypeId": 1,
+   "sportTypeKey": "running",
+   "displayOrder": 1
+  },
+  "estimatedDurationInSecs": 2280,
+  "workoutSegments": [
+   {
+    "segmentOrder": 1,
+    "sportType": {
+     "sportTypeId": 1,
+     "sportTypeKey": "running",
+     "displayOrder": 1
+    },
+    "workoutSteps": [
+     {
+      "type": "ExecutableStepDTO",
+      "stepOrder": 1,
+      "stepType": {
+       "stepTypeId": 1,
+       "stepTypeKey": "warmup",
+       "displayOrder": 1
+      },
+      "endCondition": {
+       "conditionTypeId": 2,
+       "conditionTypeKey": "time",
+       "displayOrder": 2,
+       "displayable": true
+      },
+      "endConditionValue": 300.0,
+      "targetType": {
+       "workoutTargetTypeId": 1,
+       "workoutTargetTypeKey": "no.target",
+       "displayOrder": 1
+      }
+     },
+     {
+      "type": "RepeatGroupDTO",
+      "stepOrder": 2,
+      "stepType": {
+       "stepTypeId": 6,
+       "stepTypeKey": "repeat",
+       "displayOrder": 6
+      },
+      "numberOfIterations": 7,
+      "smartRepeat": false,
+      "endCondition": {
+       "conditionTypeId": 7,
+       "conditionTypeKey": "iterations",
+       "displayOrder": 7,
+       "displayable": false
+      },
+      "endConditionValue": 7.0,
+      "workoutSteps": [
+       {
+        "type": "ExecutableStepDTO",
+        "stepOrder": 3,
+        "stepType": {
+         "stepTypeId": 3,
+         "stepTypeKey": "interval",
+         "displayOrder": 3
+        },
+        "endCondition": {
+         "conditionTypeId": 2,
+         "conditionTypeKey": "time",
+         "displayOrder": 2,
+         "displayable": true
+        },
+        "endConditionValue": 180.0,
+        "targetType": {
+         "workoutTargetTypeId": 4,
+         "workoutTargetTypeKey": "heart.rate.zone",
+         "displayOrder": 4
+        },
+        "targetValueOne": 115.0,
+        "targetValueTwo": 133.0
+       },
+       {
+        "type": "ExecutableStepDTO",
+        "stepOrder": 4,
+        "stepType": {
+         "stepTypeId": 4,
+         "stepTypeKey": "recovery",
+         "displayOrder": 4
+        },
+        "endCondition": {
+         "conditionTypeId": 2,
+         "conditionTypeKey": "time",
+         "displayOrder": 2,
+         "displayable": true
+        },
+        "endConditionValue": 60.0,
+        "targetType": {
+         "workoutTargetTypeId": 1,
+         "workoutTargetTypeKey": "no.target",
+         "displayOrder": 1
+        }
+       }
+      ]
+     },
+     {
+      "type": "ExecutableStepDTO",
+      "stepOrder": 5,
+      "stepType": {
+       "stepTypeId": 2,
+       "stepTypeKey": "cooldown",
+       "displayOrder": 2
+      },
+      "endCondition": {
+       "conditionTypeId": 2,
+       "conditionTypeKey": "time",
+       "displayOrder": 2,
+       "displayable": true
+      },
+      "endConditionValue": 300.0,
+      "targetType": {
+       "workoutTargetTypeId": 1,
+       "workoutTargetTypeKey": "no.target",
+       "displayOrder": 1
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

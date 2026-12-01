@@ -1,0 +1,12 @@
+{
+  "dailySleepDTO": {
+    "id": null,
+    "userProfilePK": 2000002,
+    "calendarDate": "2026-11-22",
+    "sleepTimeSeconds": null,
+    "sleepStartTimestampGMT": null,
+    "sleepEndTimestampGMT": null,
+    "sleepScores": null
+  },
+  "remSleepData": null
+}

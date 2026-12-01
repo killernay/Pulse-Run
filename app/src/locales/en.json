@@ -1,0 +1,872 @@
+{
+  "common": {
+    "units": {
+      "perKm": "/km",
+      "km": "km",
+      "kmh": "km/h",
+      "h": "h",
+      "min": "min",
+      "spm": "spm",
+      "bpm": "bpm",
+      "ms": "ms",
+      "cm": "cm",
+      "days": "days",
+      "kg": "kg",
+      "steps": "steps"
+    },
+    "time": {
+      "justNow": "just now"
+    },
+    "lang": {
+      "label": "Language",
+      "th": "ไทย",
+      "en": "English"
+    },
+    "cancel": "Cancel",
+    "back": "Back",
+    "next": "Next",
+    "saving": "Saving…",
+    "tryAgain": "Try again",
+    "loading": "Loading…",
+    "period": "Period",
+    "nDays": "{{n}} days",
+    "sync": {
+      "now": "Sync now",
+      "pill": "Garmin sync",
+      "running": "Syncing…",
+      "runningShort": "Syncing",
+      "last": "Last {{when}}",
+      "never": "Never synced",
+      "notConnected": "Garmin isn't connected → Settings",
+      "alreadyRunning": "Already syncing",
+      "msg": {
+        "running": "Syncing data from Garmin…",
+        "ok": "Synced · {{metrics}} values · {{activities}} activities · {{nights}} nights",
+        "skipped": "{{n}} skipped",
+        "session_dead": "Garmin connection expired — please sign in again",
+        "rate_limited": "Garmin is rate-limiting requests — will retry next round",
+        "blocked": "Garmin refused the request — will retry next round",
+        "network": "No internet connection — will retry next round",
+        "not_connected": "Garmin isn't connected",
+        "failed": "Sync failed: {{detail}}"
+      }
+    }
+  },
+  "nav": {
+    "menu": "Main menu",
+    "skip": "Skip to content",
+    "exercise": {
+      "label": "Today",
+      "sub": "Exercise",
+      "title": "Today",
+      "subtitle": "Readiness, today's session and your latest runs"
+    },
+    "recovery": {
+      "label": "Recovery",
+      "sub": "HRV · sleep",
+      "title": "Recovery",
+      "subtitle": "Resting HR, HRV, sleep and Body Battery"
+    },
+    "plan": {
+      "label": "Plan",
+      "sub": "Workouts",
+      "title": "Training plan",
+      "subtitle": "Your daily plan and sending workouts to the watch"
+    },
+    "doctor": {
+      "label": "Doctor report",
+      "sub": "PDF",
+      "title": "Doctor report",
+      "subtitle": "A summary for your doctor — print or save as PDF"
+    },
+    "settings": {
+      "label": "Settings",
+      "sub": "Garmin",
+      "title": "Settings",
+      "subtitle": "Garmin, profile, imports and theme"
+    }
+  },
+  "today": {
+    "kind": {
+      "rest": "Rest",
+      "walk": "Walk",
+      "strength": "Strength",
+      "run": "Easy",
+      "long": "Long",
+      "test": "Test"
+    },
+    "lapKind": {
+      "warmup": "Warm-up",
+      "run": "Run",
+      "walk": "Walk",
+      "cooldown": "Cool-down",
+      "other": "Other"
+    },
+    "sync": {
+      "lastUpdate": "Last updated",
+      "statusError": "Couldn't load status",
+      "never": "Never synced",
+      "auto": "Garmin syncs automatically every 2 h",
+      "next": "next {{time}}",
+      "done": "Sync complete",
+      "busy": "Syncing…",
+      "now": "Sync now"
+    },
+    "readiness": {
+      "noDataAria": "Training Readiness: no data",
+      "recoveryPre": "Recovery "
+    },
+    "noData": "No data",
+    "title": "Today",
+    "tiles": {
+      "bbSub": "Today's high",
+      "hrvAf": "HRV swings during AF",
+      "ecg": "Latest ECG",
+      "sleep": "Last sleep"
+    },
+    "mission": {
+      "eyebrow": "Today's mission",
+      "none": "No plan today"
+    },
+    "week": {
+      "aria": "This week",
+      "label": "This week · planned runs",
+      "ofRuns": "/ {{n}} runs",
+      "noRuns": "No runs planned this week",
+      "runKm": "Run km",
+      "streakUnit": "in a row"
+    },
+    "lap": {
+      "dynTitle": {
+        "gct_ms": "Ground contact time — how long each foot stays on the ground",
+        "vo_cm": "Vertical oscillation — how much you bounce",
+        "vr_pct": "Vertical ratio — bounce relative to stride",
+        "balance_left": "GCT balance left/right (needs a chest strap)"
+      },
+      "empty": "No lap data",
+      "col": {
+        "lap": "Lap",
+        "kind": "Type",
+        "time": "Time"
+      }
+    },
+    "cap": "Cap {{cap}}",
+    "zones": {
+      "empty": "No HR zone data"
+    },
+    "workout": {
+      "latest": "Latest workout",
+      "empty": "No runs or walks yet",
+      "select": "Choose workout",
+      "time": "Time",
+      "distance": "Distance",
+      "summary": "Run laps {{laps}} · avg pace {{pace}}",
+      "overCap": "{{n}} laps over cap",
+      "underCap": "All under cap {{cap}}",
+      "legendAvg": "Run laps with HR avg over {{cap}}",
+      "yellow": "yellow",
+      "legendMax": "HR max over {{max}}",
+      "red": "red",
+      "legendCap": "dashed line = cap",
+      "zoneTime": "Time in each HR zone"
+    },
+    "eff": {
+      "title": "HR at the same pace",
+      "subtitle": "Average HR of run laps per session (labels = pace /km) · same pace, lower HR = fitter",
+      "viewGroup": "Display mode",
+      "view3d": "3D track",
+      "viewGraph": "Chart",
+      "empty": "No runs with laps yet",
+      "trace": "Run-lap HR"
+    },
+    "daily": {
+      "title": "Daily trends · {{n}} days",
+      "subtitle": "Top: Readiness / RHR / HRV · bottom: sleep hours (left bars) and Training load (right bars)",
+      "empty": "No daily data yet",
+      "sleepTrace": "Sleep (h)"
+    },
+    "who": {
+      "status": {
+        "tooMuch": "Over {{n}} min · too much",
+        "best": "Best · top target reached",
+        "good": "Good · {{n}} min to Best",
+        "below": "{{n}} min to Good"
+      },
+      "tooMuchLine": "Too much {{n}}",
+      "title": "Weekly exercise minutes (WHO)",
+      "subtitle": "Zone 2 (116–134) = moderate · Zone 3+ (≥135) = vigorous, counts double · targets Good 150 / Best 300 min · only activities recorded on the watch count",
+      "thisWeek": "This week ({{date}})",
+      "split": "Moderate {{mod}} min · vigorous {{vig}} min (×2)",
+      "modTrace": "Moderate (Z2)",
+      "vigTrace": "Vigorous ×2 (Z3+)"
+    },
+    "weekly": {
+      "empty": "No weekly data yet",
+      "title": "Weekly",
+      "subtitle": "Weeks start on Monday",
+      "col": {
+        "week": "Week",
+        "runs": "Runs"
+      }
+    },
+    "plan": {
+      "title": "Plan adherence",
+      "done": "Done {{n}}",
+      "missed": "Missed {{n}}",
+      "rest": "Rest/not counted",
+      "future": "Upcoming",
+      "todayKey": "orange outline = today",
+      "empty": "No plan yet",
+      "activities": "{{n}} activities"
+    },
+    "loading": "Loading…",
+    "loadError": "Couldn't load exercise data: {{error}}"
+  },
+  "recovery": {
+    "kpi": {
+      "noData": "No data",
+      "sub": "{{date}} · prior 7-day avg {{avg}}",
+      "sleep": "Sleep"
+    },
+    "score": "score",
+    "heart": {
+      "title": "Resting heart and sleep quality",
+      "subtitle": "Lower RHR / higher HRV = good recovery · HRV swings a lot during AF · Sleep score on the right axis",
+      "empty": "No RHR / HRV / Sleep score data yet",
+      "chart": "Daily RHR, HRV and Sleep score chart"
+    },
+    "stages": {
+      "title": "Sleep stages",
+      "subtitle": "Hours per night by stage · a night is dated by when you went to bed",
+      "empty": "No sleep stage data yet",
+      "chart": "Stacked bar chart of nightly sleep stages",
+      "deep_h": "Deep",
+      "rem_h": "REM",
+      "light_h": "Light",
+      "awake_h": "Awake"
+    },
+    "readiness": {
+      "title": "Training Readiness and Body Battery",
+      "subtitle": "Bars = daily Body Battery high · line = Training Readiness · below 50 → take it easy",
+      "empty": "No Readiness / Body Battery data yet",
+      "chart": "Daily Training Readiness and Body Battery chart"
+    },
+    "loadError": "Couldn't load recovery data: {{error}}"
+  },
+  "plan": {
+    "kind": {
+      "rest": "Rest",
+      "walk": "Walk",
+      "strength": "Strength",
+      "run": "Easy",
+      "long": "Long",
+      "test": "Test"
+    },
+    "step": {
+      "warmup": "Warm-up",
+      "cooldown": "Cool-down",
+      "interval": "Run",
+      "recovery": "Walk"
+    },
+    "library": {
+      "title": "Workouts in the plan",
+      "subtitle": "Steps that go to the watch · number after @ = target HR (bpm)",
+      "steps": "Steps"
+    },
+    "loadError": "Couldn't load the plan: {{error}}",
+    "loading": "Loading plan…",
+    "empty": "No training plan yet",
+    "title": "Base Plan · {{days}} days",
+    "subtitle": "Easy = HR 115–128 (you can talk in sentences) · above 150, or HR out of step with effort → stop, walk, take an ECG · no Garmin Coach",
+    "weekRange": "{{from}} to {{to}}",
+    "pastWeeks": "Past weeks ({{n}})",
+    "push": {
+      "loginFirst": "Sign in to Garmin to send",
+      "sending": "Sending…",
+      "send": "Send {{n}} workouts to Garmin",
+      "keyReadOnly": "A Personal API key is read-only and can't send workouts → Settings → Garmin → sign in once with email/password (and MFA)",
+      "result": {
+        "uploaded": "{{n}} new workouts",
+        "reused": "{{n}} reused",
+        "replaced": "{{n}} updated",
+        "scheduled": "{{n}} days scheduled",
+        "alreadyScheduled": "{{n}} already scheduled",
+        "unscheduled": "{{n}} removed from calendar",
+        "next": "sync your watch, then open Training Calendar"
+      }
+    }
+  },
+  "doctor": {
+    "loadError": "Couldn't build the report: {{error}}",
+    "loading": "Building report…",
+    "print": "Print / Save PDF",
+    "avgHr": "Avg HR",
+    "maxHr": "Max HR",
+    "summary": {
+      "title": "Exercise & Rhythm Summary · {{start}} → {{end}}",
+      "dob": "DOB {{date}}",
+      "medications": "Medications: {{list}}",
+      "zones": "Personal HR zones (talk test, not age formula): easy {{easy}} bpm · talk breaks ≈ {{talk}} · stop alert {{stop}}",
+      "generated": "Generated {{at}} from device data (Garmin, Apple Watch). Source data is consumer-grade; not a diagnostic record."
+    },
+    "findings": "Key findings",
+    "dose": {
+      "title": "Exercise dose · {{min}} min/week average",
+      "totals": "{{sessions}} sessions · {{total}} min total (run {{run}} · walk {{walk}} · other {{other}}) · {{km}} km",
+      "week": "Week",
+      "sessions": "Sessions",
+      "runMin": "Run min",
+      "walkMin": "Walk min",
+      "otherMin": "Other min",
+      "stepsPerDay": "Steps/day"
+    },
+    "sessions": {
+      "title": "Sessions",
+      "date": "Date",
+      "time": "Time",
+      "type": "Type",
+      "loggedAs": "Logged as",
+      "min": "Min",
+      "device": "Device"
+    },
+    "rhythm": {
+      "title": "Rhythm",
+      "ecgCounts": "ECG classifications, last 6 months: {{list}}",
+      "none": "none",
+      "ecgPeriod": "ECG this period",
+      "classification": "Classification",
+      "afBurden": "Apple AFib History (weekly % time in AF): {{list}}"
+    },
+    "vitals": {
+      "title": "Vitals",
+      "measure": "Measure",
+      "period": "This period",
+      "prior": "Previous 90 days",
+      "restingHr": "Resting HR (bpm)",
+      "walkingHr": "Walking HR (bpm)",
+      "weight": "Weight (kg)",
+      "spo2": "SpO₂ lowest daily mean (%)",
+      "sleep": "Sleep (h/night)"
+    },
+    "labs": {
+      "title": "Lab results · {{date}} · {{source}}",
+      "test": "Test",
+      "result": "Result",
+      "reference": "Reference",
+      "flag": "Flag",
+      "previous": "Previous"
+    },
+    "adjustments": "Proposed plan adjustments (for clinician approval)",
+    "questions": "Questions for this visit",
+    "monitoring": {
+      "title": "Monitoring to discuss (medication-related)",
+      "reason": "Reason",
+      "last": "Last result"
+    },
+    "notes": {
+      "title": "Clinician notes / exercise prescription",
+      "limit": "Max HR / effort limit: ________________",
+      "intervals": "Intervals allowed: ☐ yes ☐ no",
+      "labs": "Labs ordered for next visit: ______________________________________________",
+      "next": "Next visit: ____________",
+      "signature": "Signature: ____________________"
+    }
+  },
+  "settings": {
+    "garmin": {
+      "status": "Connection status",
+      "checking": "Checking…",
+      "connection": {
+        "none": "Not connected",
+        "api_key": "Personal API key (read-only, can't send workouts)",
+        "login": "Signed in with email",
+        "both": "API key + email sign-in"
+      },
+      "connect": "Connect",
+      "reconnect": "Reconnect",
+      "disconnect": "Disconnect",
+      "confirmDisconnect": "Yes, disconnect",
+      "disconnectHelp": "Removes the token and API key from this Mac. Synced data stays · auto-sync stops",
+      "disconnecting": "Disconnecting…",
+      "method": "How to connect Garmin",
+      "tab": {
+        "key": "Personal API key",
+        "login": "Email + password"
+      },
+      "keyHelp": "Create a key in Garmin Connect → Settings → Personal API Token and paste it here. It can read your daily data but can't send workouts to the watch (that needs an email sign-in).",
+      "openTokenPage": "Open Personal API Token page",
+      "copyLink": "Copy link",
+      "linkCopied": "Link copied",
+      "checkingKey": "Checking…",
+      "saveKey": "Save key",
+      "mfaEmail": "Garmin sent a 6-digit code to your email",
+      "mfaApp": "Enter the 6-digit code from your authenticator app (or the one Garmin sent you)",
+      "mfaLabel": "Verification code (MFA)",
+      "mfaWrong": "Wrong verification code. Try again",
+      "verifying": "Verifying…",
+      "verify": "Verify",
+      "loginHelp": "Needed to send workouts to the watch, Training Readiness and running dynamics · your password isn't stored, only a token on this Mac",
+      "email": "Garmin email",
+      "password": "Password",
+      "signingIn": "Signing in…",
+      "signIn": "Sign in"
+    },
+    "profile": {
+      "title": "Profile",
+      "subtitle": "Used for heart-rate zones, watch alerts and the doctor report",
+      "loading": "Loading profile",
+      "save": "Save profile",
+      "saved": "Profile saved",
+      "name": "Name",
+      "birth": "Date of birth",
+      "conditions": "Medical conditions",
+      "removeItem": "Remove {{name}}",
+      "addCondition": "Add a condition",
+      "conditionPlaceholder": "e.g. Atrial fibrillation, then press Enter",
+      "add": "Add",
+      "meds": "Regular medications",
+      "medName": "Medication {{n}}",
+      "medPlaceholder": "Medication, e.g. Pradaxa (dabigatran)",
+      "medClass": "Medication class {{n}}",
+      "medClasses": {
+        "anticoagulant_doac": "Anticoagulant (DOAC)",
+        "beta_blocker": "Beta blocker",
+        "antiarrhythmic_amiodarone": "Amiodarone",
+        "other": "Other"
+      },
+      "removeMed": "Remove medication {{name}}",
+      "addMed": "Add medication",
+      "zones": "Heart-rate zones (bpm)",
+      "zonesHelp": "Set these with your doctor · used by the plan, watch alerts and the doctor report",
+      "easyLow": "Easy lower bound",
+      "easyHigh": "Easy upper bound",
+      "easyHighHelp": "Cap for average HR per interval",
+      "talk": "Can't talk in sentences",
+      "talkHelp": "Talk test break",
+      "alert": "Watch alert",
+      "alertHelp": "Watch vibrates above this",
+      "stop": "Stop now",
+      "stopHelp": "Stop alert → walk, take an ECG",
+      "err": {
+        "range": "Enter 60–220 bpm",
+        "easyHigh": "Must be above the lower bound",
+        "alert": "Shouldn't be below the Easy upper bound",
+        "stop": "Shouldn't be below the watch alert",
+        "name": "Enter a name"
+      }
+    },
+    "import": {
+      "title": "Import data",
+      "nothingNew": "Nothing new",
+      "running": "Importing…",
+      "done": "Imported: {{counts}}",
+      "choose": "Choose file…",
+      "appleHelp": "export.zip or export.xml from the Health app → profile picture → Export All Health Data",
+      "labsTitle": "Lab results (JSON)",
+      "labsSummary": "Latest {{date}} · {{source}} · {{n}} results · {{flagged}} out of range",
+      "noLabs": "No lab results yet",
+      "devNote": "Browser mode (dev): type the file path yourself; imports return mock data"
+    },
+    "appearance": {
+      "title": "Display",
+      "theme": "Theme",
+      "dark": "Dark",
+      "light": "Light"
+    },
+    "about": {
+      "title": "About Pulse Run",
+      "body": "A heart-rate-guided running coach. All data stays on this Mac · not a medical device; talk to your doctor before changing your training"
+    }
+  },
+  "onboarding": {
+    "title": "Get set up",
+    "sub": "4 steps, just a few minutes",
+    "steps": "Steps",
+    "stepNum": "Step {{n}}",
+    "step": {
+      "garmin": "Connect Garmin",
+      "profile": "Profile",
+      "plan": "Training plan",
+      "sync": "First sync"
+    },
+    "garmin": {
+      "title": "Connect Garmin",
+      "sub": "Pick one method — you can add the other later in Settings",
+      "skip": "Skip for now"
+    },
+    "profile": {
+      "sub": "Used for heart-rate zones, watch alerts and the doctor report · stays on this Mac",
+      "save": "Save and continue"
+    },
+    "plan": {
+      "title": "AF Base training plan",
+      "sub": "Starter plan: run/walk intervals with HR kept in the Easy zone · adjust it later on the Plan page",
+      "loading": "Loading plan",
+      "preview": "Plan preview",
+      "pushHint": "Send {{n}} workouts to Garmin Connect, then sync your watch so it alerts you when HR goes over the cap (optional)",
+      "needsLogin": "Sending workouts to the watch needs a Garmin email sign-in — you can do it later in Settings",
+      "pushed": "Sent: {{uploaded}} new · {{reused}} reused · {{scheduled}} days scheduled",
+      "push": "Send to Garmin"
+    },
+    "sync": {
+      "title": "First sync",
+      "sub": "Pulls 120 days of activities and 60 days of daily data from Garmin · this can take a few minutes",
+      "notConnected": "Garmin isn't connected, so there's nothing to sync yet · connect it later in Settings",
+      "progress": "Sync progress",
+      "progressDone": "Done",
+      "done": "Sync complete — your data is ready",
+      "background": "Go ahead into the app — syncing continues in the background and runs automatically every 2 hours",
+      "start": "Get started",
+      "enter": "Open the app"
+    }
+  },
+  "form": {
+    "metric": {
+      "cadence": {
+        "label": "Cadence",
+        "hint": "Steps per minute — higher means lighter landings and less knee impact"
+      },
+      "stride_cm": {
+        "label": "Stride",
+        "hint": "Distance per step — it lengthens as you get fitter; no need to force it"
+      },
+      "gct_ms": {
+        "label": "GCT",
+        "hint": "Ground contact time per step — shorter means a quicker, more efficient push-off"
+      },
+      "vo_cm": {
+        "label": "VO",
+        "hint": "Vertical bounce — lower is more economical"
+      },
+      "vr_pct": {
+        "label": "VR",
+        "hint": "Bounce relative to stride — lower means more efficient running"
+      },
+      "balance_left": {
+        "label": "L/R balance",
+        "hint": "Left/right ground contact time — the closer to 50/50, the better"
+      },
+      "power_w": {
+        "label": "Power",
+        "hint": "Running power — compare runs at the same pace"
+      }
+    },
+    "gauge": {
+      "aria": "Position in Garmin zones: {{pct}}%",
+      "leanLeft": "Left-heavy",
+      "leanRight": "Right-heavy",
+      "low": "Low",
+      "high": "High"
+    },
+    "tile": {
+      "noPrev": "No earlier chest-strap run to compare",
+      "vs": "vs. {{name}} ({{date}}): {{value}}",
+      "needsStrap": "Needs an HRM-Pro / HRM 600 chest strap"
+    },
+    "trend": {
+      "dir": {
+        "up": "higher = better",
+        "down": "lower = better",
+        "center": "closer to 50 = better"
+      },
+      "noData": "No data",
+      "hoverPace": "pace {{pace}}/km"
+    },
+    "strap": {
+      "no": "No chest strap",
+      "yes": "Chest strap"
+    },
+    "card": {
+      "title": "Running form",
+      "subtitle": "From Garmin running dynamics · GCT / VO / VR / L/R balance are accurate and comparable only on chest-strap runs (HRM-Pro / HRM 600)",
+      "fallback": "selected workout isn't a run, showing your latest run",
+      "arrows": "arrows compare with your previous chest-strap run (green = better · red = worse)",
+      "loading3d": "Loading 3D view",
+      "empty": "No running-form data yet — record a run with a Garmin watch",
+      "trendTitle": "120-day trend",
+      "trendEmpty": "No runs in the last 120 days",
+      "legend": "Background bands = Garmin zones · large dot = the run shown above"
+    },
+    "track": {
+      "noGL": "This device or browser can't show 3D (no WebGL support) — showing a chart instead",
+      "trend": {
+        "base": "Baseline",
+        "baseLabel": "Oldest run, used as the baseline",
+        "better": "{{d}} better than the oldest run",
+        "worse": "{{d}} worse than the oldest run",
+        "same": "= same",
+        "sameLabel": "Same as the oldest run"
+      },
+      "aria": "{{n}}-lane track: each runner moves at that run's real pace, the heart beats at its average HR",
+      "captionBold": "Same speed, lower heart rate = fitter",
+      "caption": "Faster runs pull ahead · hearts beat at the real average HR (green ≤ {{cap}} · yellow ≤ {{warn}} · red over the cap)",
+      "tableCaption": "Lane details, newest first",
+      "col": {
+        "date": "Date",
+        "effTitle": "Average HR ÷ speed (km/h) — lower is better",
+        "eff": "HR per speed",
+        "vsOldest": "vs. oldest"
+      },
+      "note": "HR per speed = average HR ÷ speed (km/h) · lower is better: fewer heartbeats for the same speed"
+    },
+    "anim": {
+      "pauseAria": "Pause animation",
+      "playAria": "Play animation",
+      "pause": "Pause",
+      "play": "Play",
+      "speedGroup": "Playback speed",
+      "speed": "{{s}}× speed"
+    },
+    "runner": {
+      "noGL": "This device or browser can't show 3D (no WebGL support) — see the form summary and numbers instead",
+      "summary": "Running form model: {{cadence}} steps/min, stride {{stride}} cm, ground contact {{gct}} ms, bounce {{vo}} cm, VR {{vr}}%",
+      "refLabel": "Reference form (70–95% group)",
+      "prevWithDate": "Previous run ({{date}})",
+      "tagAmp": "Wave height = VO",
+      "tagLen": "Wavelength = stride",
+      "estimated": "Estimated",
+      "longerSide": "Longer contact: {{side}} foot",
+      "legendNote": "Legs change color only when loading is uneven",
+      "wave": "VR {{vr}}% = {{vo}} cm bounce per {{stride}} cm step · the flatter the wave, the more economical",
+      "waveNote": "orange line = this run's hip path (height exaggerated 3×)",
+      "viewGroup": "Camera angle",
+      "view": {
+        "side": "Side",
+        "rear": "Rear",
+        "oblique": "Oblique"
+      },
+      "compareGroup": "Compare form with",
+      "compareNone": "None",
+      "comparePrevTitle": "Previous chest-strap run ({{date}})",
+      "comparePrevNone": "No earlier chest-strap run yet",
+      "comparePrev": "Previous",
+      "compareRef": "Reference",
+      "refNote": "{{label}} = Garmin's blue-zone values: 180 spm · GCT 240 ms · VO 7.0 cm · VR 7.0% · 50/50 balance · your own stride ({{stride}} cm).",
+      "refLower": "Your hip wave (orange) is lower than the reference (gray) = less bounce, which is good",
+      "refHigher": "Your hip wave (orange) is higher than the reference (gray) = more bounce",
+      "refSame": "Your hip wave (orange) matches the reference (gray)"
+    },
+    "zone": {
+      "purple": "Excellent",
+      "blue": "Good",
+      "green": "Fair",
+      "orange": "Needs work",
+      "red": "Fix this"
+    },
+    "balanceZone": {
+      "green": "Balanced",
+      "orange": "Slightly uneven",
+      "red": "Very uneven"
+    },
+    "cue": {
+      "none": "No change needed",
+      "cadence": "Shorter, quicker steps (try a 175 metronome)",
+      "gct": "Light, quick feet — land under your hips",
+      "vo": "Run tall — think forward, not up",
+      "vrPace": "Don't force a longer stride — VR drops on its own as you get faster",
+      "balance": "Watch your {{side}} calf and Achilles — if tight or sore, cut the distance"
+    },
+    "verdict": {
+      "title": {
+        "good": "Good form",
+        "ok": "Decent form, one tweak",
+        "work": "Form needs work"
+      },
+      "join": "{{head}} and {{last}}",
+      "strengths": "Strong {{list}}",
+      "allInRange": "Everything in range",
+      "paceVr": " · high VR comes from easy pace, not bad form",
+      "tip": " — to keep improving: {{cue}}",
+      "keep": " — keep it up",
+      "one": "Just one fix — {{label}}: {{cue}}",
+      "many": "{{n}} things to fix ({{list}}) — start with {{label}}: {{cue}}"
+    },
+    "side": {
+      "left": "left",
+      "right": "right"
+    },
+    "review": {
+      "label": {
+        "cadence": "Cadence",
+        "stride_cm": "Stride",
+        "gct_ms": "GCT",
+        "vo_cm": "VO",
+        "vr_pct": "VR",
+        "balance_left": "L/R balance"
+      }
+    },
+    "delta": {
+      "same": "same",
+      "longer": "longer",
+      "shorter": "shorter",
+      "better": "better",
+      "worse": "worse"
+    },
+    "meaning": {
+      "cadence": {
+        "good": "Quick turnover, light landings, less knee impact",
+        "neutral": "Moderate turnover",
+        "bad": "Turnover is slow — steps tend to be long and land heavy"
+      },
+      "gct": {
+        "good": "Short ground contact, quick push-off, little wasted energy",
+        "neutral": "Moderate ground contact — normal for easy running",
+        "bad": "Feet stay on the ground too long, costing energy every step"
+      },
+      "vo": {
+        "good": "Little bounce — economical",
+        "neutral": "Moderate bounce",
+        "bad": "High bounce — more energy going up than forward"
+      },
+      "vr": {
+        "good": "Little bounce for your stride length — efficient",
+        "neutral": "Moderate bounce-to-stride ratio",
+        "bad": "Lots of bounce for your stride length — energy lost moving up and down",
+        "explained": "VR is high because easy pace means short steps, not because you bounce (VO is good)"
+      },
+      "stride": "No Garmin zone — stride lengthens naturally as you get faster or fitter",
+      "balance": {
+        "side": "Your {{side}} foot stays on the ground longer than the other",
+        "even": "Left and right feet spend about the same time on the ground"
+      }
+    },
+    "see": {
+      "cadence": "The rhythm of the legs alternating on the ground",
+      "stride": "Distance between two hip-wave peaks (wavelength)",
+      "gct": "Ring on the ground at each footstrike, colored by GCT zone",
+      "vo": "Height of the hip-line wave (exaggerated 3× for clarity)",
+      "vr": "Wave flatness = height ÷ length; flatter is more efficient",
+      "balanceSide": "The {{side}} foot turns warning color = the side with longer contact",
+      "balanceEven": "Both feet match the body color = even loading"
+    },
+    "panel": {
+      "heading": "Form summary",
+      "hint": "Hover or tap a row to see it in the 3D view",
+      "deltaTitle": "vs. {{date}} run (chest strap): {{prev}}",
+      "deltaSr": "vs. previous run {{prev}}",
+      "see": "In the view: {{see}}",
+      "try": "Try: {{cue}}",
+      "note": "Better / worse vs. your {{date}} chest-strap run"
+    }
+  },
+  "ai": {
+    "settings": {
+      "title": "AI coach (OpenRouter)",
+      "subtitle": "Optional — the app works fully without AI · The coach can only explain and suggest; safety numbers come from the app",
+      "keyLabel": "OpenRouter API key",
+      "keyHelp": "Stored only on this Mac, in a file only your account can read (like the Garmin login)",
+      "keyPlaceholder": "sk-or-v1-…",
+      "keySaved": "Key saved",
+      "keyMissing": "No key yet",
+      "saveKey": "Check & save key",
+      "savingKey": "Checking…",
+      "clearKey": "Remove key",
+      "getKey": "Create a key at openrouter.ai/keys",
+      "privacyLink": "Turn on ZDR at openrouter.ai/settings/privacy",
+      "keyCheckedUnlimited": "Key works · no spending limit",
+      "keyChecked": "Key works · ${{remaining}} limit left",
+      "consentLabel": "Allow sending summary data to AI",
+      "consentTitle": "Before you enable: what gets sent to OpenRouter",
+      "consentSent1": "Readiness, recovery, resting HR, HRV and sleep for the last 7 days (computed values)",
+      "consentSent2": "Summary of your last 3 runs (time, distance, HR and form metrics) and weekly exercise minutes",
+      "consentSent3": "Your plan for the next 7 days (type and workout) and your heart-rate zones",
+      "consentSent4": "The questions you type",
+      "consentNotSent": "Never sent: name, birth date, medication or condition names, lab results, ECG results, GPS location, activity names",
+      "consentZdr": "Every request enforces Zero Data Retention (provider.zdr), so providers keep no data · We also recommend turning on ZDR for your account at openrouter.ai/settings/privacy",
+      "consentCost": "Costs come out of your OpenRouter credits; the app shows an estimate with every answer",
+      "shareLabel": "Share general health context",
+      "shareHelp": "Only sends af / beta_blocker / anticoagulant as true or false — no condition or medication names",
+      "modelLabel": "Model (ZDR-compatible only)",
+      "modelHelp": "${{prompt}} / ${{completion}} per million tokens (in/out)",
+      "modelsStale": "Couldn't refresh the model list; showing the previous one",
+      "modelsError": "Couldn't load the model list",
+      "defaultTag": "default",
+      "test": "Test connection",
+      "testing": "Testing…",
+      "testOk": "Connected · {{model}} · {{cost}}",
+      "saved": "Saved",
+      "confirmClear": "Remove the key from this Mac? Saved summaries will be deleted too",
+      "confirmClearYes": "Yes, remove key",
+      "cancel": "Cancel"
+    },
+    "card": {
+      "title": "AI weekly review",
+      "setupTitle": "AI coach (optional)",
+      "setupText": "Let AI review your week and answer training questions from your summary data. Requires an OpenRouter API key",
+      "setupCta": "Set up AI coach",
+      "consentText": "Key saved, but you haven't allowed data sharing yet",
+      "generate": "Generate review",
+      "refresh": "Regenerate",
+      "generating": "Reviewing…",
+      "empty": "Tap \"Generate review\" for an AI review of this week (it's kept all day, so no repeat cost)",
+      "cachedTag": "Today's review",
+      "highlights": "Highlights",
+      "disclaimer": "Not medical advice",
+      "ask": "Ask the coach"
+    },
+    "panel": {
+      "title": "Ask the coach",
+      "close": "Close",
+      "modeAsk": "Ask",
+      "modePropose": "Adjust plan",
+      "quick1": "What should I run today?",
+      "quick2": "Why am I so tired this week?",
+      "quick3": "What should I fix in my form?",
+      "askPlaceholder": "Ask about training, recovery or running form…",
+      "proposePlaceholder": "e.g. \"Feeling drained this week, cut Sunday's Long\"",
+      "send": "Send",
+      "sending": "Thinking…",
+      "you": "You",
+      "coach": "Coach",
+      "refusedTag": "Out of scope · see a doctor",
+      "emergencyTag": "Safety",
+      "proposeIntro": "The coach can only suggest. The app checks every proposal (HR cap, library workouts, dates) before you confirm",
+      "proposalTitle": "Proposed plan change",
+      "proposalInvalid": "The app doesn't allow this proposal",
+      "proposalEmpty": "The coach suggests no changes",
+      "colDate": "Day",
+      "colFrom": "Before",
+      "colTo": "After",
+      "colReason": "Why",
+      "confirm": "Apply changes",
+      "applying": "Saving…",
+      "cancel": "Cancel",
+      "applied": "Plan updated for {{count}} day(s) · not sent to your watch yet",
+      "push": "Send to Garmin",
+      "pushing": "Sending…",
+      "pushed": "Sent to Garmin → sync your watch",
+      "pushNeedsLogin": "Sending workouts requires signing in to Garmin with email in Settings",
+      "cancelled": "Proposal cancelled",
+      "disclaimer": "Not medical advice · If anything feels wrong, stop and see a doctor"
+    },
+    "meta": "{{model}} · {{cost}}",
+    "noModel": "No AI call",
+    "costUnknown": "Cost unknown",
+    "costFree": "$0",
+    "costApprox": "≈ ${{usd}}",
+    "errors": {
+      "ai_not_configured": "AI coach isn't set up yet (no API key)",
+      "ai_no_consent": "You haven't allowed sending data to AI in Settings",
+      "ai_unauthorized": "OpenRouter rejected this API key",
+      "ai_credits": "Not enough OpenRouter credits — top up at openrouter.ai",
+      "ai_rate_limited": "OpenRouter is rate-limiting requests; try again later",
+      "ai_api": "OpenRouter returned an error; try again or switch models",
+      "ai_no_endpoint": "This model has no private (ZDR) endpoint that supports this request — choose another model in Settings",
+      "ai_bad_output": "The model replied in an unusable format; try again or switch models",
+      "ai_rejected": "The app doesn't allow this proposal",
+      "key_file": "Couldn't read or save the API key file",
+      "network": "Couldn't connect to the network"
+    }
+  },
+  "errors": {
+    "not_connected": "Garmin isn't connected yet",
+    "needs_login": "Sending workouts needs a Garmin email sign-in (an API key is read-only)",
+    "mfa_required": "Garmin is asking for a verification code (MFA)",
+    "bad_credentials": "Wrong email or password",
+    "rate_limited": "Garmin is rate-limiting requests. Try again later",
+    "blocked": "Garmin refused the connection. Try again later",
+    "session_dead": "Your Garmin session expired. Reconnect in Settings",
+    "no_mfa_pending": "No verification code is pending. Sign in again",
+    "network": "Can't reach the network"
+  }
+}

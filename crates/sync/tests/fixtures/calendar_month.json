@@ -1,0 +1,32 @@
+{
+  "startDayOfMonth": 0,
+  "numOfDaysInMonth": 30,
+  "numOfDaysInPrevMonth": 31,
+  "month": 10,
+  "year": 2026,
+  "calendarItems": [
+    {
+      "id": 900001,
+      "itemType": "workout",
+      "workoutId": 800001,
+      "title": "AF Base · Old workout",
+      "date": "2026-12-01",
+      "sportTypeKey": "running"
+    },
+    {
+      "id": 900002,
+      "itemType": "activity",
+      "workoutId": 800001,
+      "title": "AF Base · Old workout",
+      "date": "2026-11-30",
+      "activityTypeId": 1
+    },
+    {
+      "id": 900003,
+      "itemType": "workout",
+      "workoutId": 800002,
+      "title": "Someone else's workout",
+      "date": "2026-12-02"
+    }
+  ]
+}

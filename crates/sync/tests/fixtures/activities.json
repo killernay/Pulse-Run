@@ -1,0 +1,137 @@
+[
+  {
+    "activityId": 21000000001,
+    "activityUUID": "00000000-0000-0000-0000-000000000001",
+    "activityName": "Bangkok - AF Base · RW 3/1 x10",
+    "startTimeLocal": "2026-11-21 06:05:10",
+    "startTimeGMT": "2026-11-20 23:05:10",
+    "endTimeGMT": "2026-11-20 23:05:10",
+    "activityType": {
+      "typeId": 1,
+      "typeKey": "running",
+      "parentTypeId": 17,
+      "isHidden": false,
+      "restricted": false,
+      "trimmable": true
+    },
+    "eventType": {
+      "typeId": 9,
+      "typeKey": "uncategorized",
+      "sortOrder": 10
+    },
+    "beginTimestamp": 1795215910000,
+    "sportTypeId": 1,
+    "deviceId": 1000000000,
+    "manufacturer": "GARMIN",
+    "lapCount": 2,
+    "hasSplits": true,
+    "ownerId": 2000002,
+    "ownerDisplayName": "runner-0000",
+    "ownerFullName": "TR",
+    "privacy": {
+      "typeId": 2,
+      "typeKey": "private"
+    },
+    "userRoles": [
+      "SCOPE_ATP_READ"
+    ],
+    "summarizedDiveInfo": {
+      "summarizedDiveGases": []
+    },
+    "timeZoneId": 145,
+    "isManualActivity": false,
+    "distance": 2050.5,
+    "duration": 1830.2,
+    "elapsedDuration": 1840.0,
+    "movingDuration": 1700.0,
+    "averageSpeed": 1.12,
+    "maxSpeed": 2.4,
+    "calories": 180.0,
+    "bmrCalories": 40.0,
+    "averageHR": 118.0,
+    "maxHR": 131.0,
+    "averageRunningCadenceInStepsPerMinute": 132.5,
+    "maxRunningCadenceInStepsPerMinute": 168.0,
+    "maxDoubleCadence": 168.0,
+    "steps": 4100,
+    "avgPower": 150.0,
+    "maxPower": 420.0,
+    "normPower": 160.0,
+    "aerobicTrainingEffect": 1.8,
+    "anaerobicTrainingEffect": 0.0,
+    "aerobicTrainingEffectMessage": "MINOR_AEROBIC_BENEFIT_0",
+    "anaerobicTrainingEffectMessage": "NO_ANAEROBIC_BENEFIT_0",
+    "trainingEffectLabel": "RECOVERY",
+    "activityTrainingLoad": 22.4,
+    "avgVerticalOscillation": 7.1,
+    "avgGroundContactTime": 330.0,
+    "avgStrideLength": 82.0,
+    "avgVerticalRatio": 8.6,
+    "avgGroundContactBalance": 50.2,
+    "hrTimeInZone_1": 1500.0,
+    "hrTimeInZone_2": 330.0,
+    "hrTimeInZone_3": 0.0,
+    "hrTimeInZone_4": 0.0,
+    "hrTimeInZone_5": 0.0,
+    "splitSummaries": [
+      {
+        "noOfSplits": 1,
+        "splitType": "INTERVAL_ACTIVE",
+        "distance": 2050.5,
+        "duration": 1830.2
+      }
+    ]
+  },
+  {
+    "activityId": 21000000002,
+    "activityUUID": "00000000-0000-0000-0000-000000000001",
+    "activityName": "Strength",
+    "startTimeLocal": "2026-11-19 18:00:00",
+    "startTimeGMT": "2026-11-19 11:00:00",
+    "endTimeGMT": "2026-11-19 11:00:00",
+    "activityType": {
+      "typeId": 13,
+      "typeKey": "strength_training",
+      "parentTypeId": 17,
+      "isHidden": false,
+      "restricted": false,
+      "trimmable": true
+    },
+    "eventType": {
+      "typeId": 9,
+      "typeKey": "uncategorized",
+      "sortOrder": 10
+    },
+    "beginTimestamp": 1795086000000,
+    "sportTypeId": 1,
+    "deviceId": 1000000000,
+    "manufacturer": "GARMIN",
+    "lapCount": 2,
+    "hasSplits": true,
+    "ownerId": 2000002,
+    "ownerDisplayName": "runner-0000",
+    "ownerFullName": "TR",
+    "privacy": {
+      "typeId": 2,
+      "typeKey": "private"
+    },
+    "userRoles": [
+      "SCOPE_ATP_READ"
+    ],
+    "summarizedDiveInfo": {
+      "summarizedDiveGases": []
+    },
+    "timeZoneId": 145,
+    "isManualActivity": false,
+    "duration": 2700.0,
+    "calories": 210.0,
+    "averageHR": 101.0,
+    "maxHR": 128.0,
+    "activityTrainingLoad": 15.0,
+    "aerobicTrainingEffect": 1.2
+  },
+  {
+    "activityId": 21000000003,
+    "activityName": "broken row without a start time"
+  }
+]

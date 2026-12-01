@@ -1,0 +1,872 @@
+{
+  "common": {
+    "units": {
+      "perKm": "/กม.",
+      "km": "กม.",
+      "kmh": "กม./ชม.",
+      "h": "ชม.",
+      "min": "นาที",
+      "spm": "ครั้ง/นาที",
+      "bpm": "bpm",
+      "ms": "ms",
+      "cm": "ซม.",
+      "days": "วัน",
+      "kg": "กก.",
+      "steps": "ก้าว"
+    },
+    "time": {
+      "justNow": "เมื่อกี้"
+    },
+    "lang": {
+      "label": "ภาษา",
+      "th": "ไทย",
+      "en": "English"
+    },
+    "cancel": "ยกเลิก",
+    "back": "ย้อนกลับ",
+    "next": "ถัดไป",
+    "saving": "กำลังบันทึก…",
+    "tryAgain": "ลองอีกครั้ง",
+    "loading": "กำลังโหลด…",
+    "period": "ช่วงเวลา",
+    "nDays": "{{n}} วัน",
+    "sync": {
+      "now": "Sync ตอนนี้",
+      "pill": "Garmin sync",
+      "running": "กำลังซิงค์…",
+      "runningShort": "กำลังซิงค์",
+      "last": "ล่าสุด {{when}}",
+      "never": "ยังไม่เคยซิงค์",
+      "notConnected": "ยังไม่ได้เชื่อม Garmin → ตั้งค่า",
+      "alreadyRunning": "กำลังซิงค์อยู่แล้ว",
+      "msg": {
+        "running": "กำลังซิงก์ข้อมูลจาก Garmin…",
+        "ok": "ซิงก์สำเร็จ · {{metrics}} ค่า · {{activities}} กิจกรรม · {{nights}} คืน",
+        "skipped": "ข้าม {{n}} รายการ",
+        "session_dead": "การเชื่อมต่อ Garmin หมดอายุ — กรุณาเข้าสู่ระบบใหม่",
+        "rate_limited": "Garmin จำกัดจำนวนคำขอชั่วคราว — จะลองใหม่รอบถัดไป",
+        "blocked": "Garmin ปฏิเสธคำขอ — จะลองใหม่รอบถัดไป",
+        "network": "เชื่อมต่ออินเทอร์เน็ตไม่ได้ — จะลองใหม่รอบถัดไป",
+        "not_connected": "ยังไม่ได้เชื่อมต่อ Garmin",
+        "failed": "ซิงก์ไม่สำเร็จ: {{detail}}"
+      }
+    }
+  },
+  "nav": {
+    "menu": "เมนูหลัก",
+    "skip": "ข้ามไปเนื้อหา",
+    "exercise": {
+      "label": "วันนี้",
+      "sub": "Exercise",
+      "title": "วันนี้",
+      "subtitle": "ความพร้อม ภารกิจวันนี้ และการซ้อมล่าสุด"
+    },
+    "recovery": {
+      "label": "ฟื้นตัว",
+      "sub": "Recovery",
+      "title": "ฟื้นตัว",
+      "subtitle": "หัวใจขณะพัก HRV การนอน และ Body Battery"
+    },
+    "plan": {
+      "label": "แผนซ้อม",
+      "sub": "Plan",
+      "title": "แผนซ้อม",
+      "subtitle": "แผนรายวันและการส่ง workout เข้านาฬิกา"
+    },
+    "doctor": {
+      "label": "รายงานแพทย์",
+      "sub": "Doctor",
+      "title": "รายงานแพทย์",
+      "subtitle": "สรุปสำหรับพบแพทย์ พิมพ์หรือบันทึกเป็น PDF"
+    },
+    "settings": {
+      "label": "ตั้งค่า",
+      "sub": "Settings",
+      "title": "ตั้งค่า",
+      "subtitle": "Garmin โปรไฟล์ การนำเข้า และธีม"
+    }
+  },
+  "today": {
+    "kind": {
+      "rest": "พัก",
+      "walk": "เดิน",
+      "strength": "Strength",
+      "run": "Easy",
+      "long": "Long",
+      "test": "Test"
+    },
+    "lapKind": {
+      "warmup": "วอร์มอัพ",
+      "run": "วิ่ง",
+      "walk": "เดิน",
+      "cooldown": "คูลดาวน์",
+      "other": "อื่น ๆ"
+    },
+    "sync": {
+      "lastUpdate": "อัปเดตล่าสุด",
+      "statusError": "ดูสถานะไม่ได้",
+      "never": "ยังไม่เคย sync",
+      "auto": "Garmin ซิงค์อัตโนมัติทุก 2 ชม.",
+      "next": "รอบถัดไป {{time}}",
+      "done": "ซิงค์เสร็จแล้ว",
+      "busy": "กำลังซิงค์…",
+      "now": "Sync ตอนนี้"
+    },
+    "readiness": {
+      "noDataAria": "Training Readiness ไม่มีข้อมูล",
+      "recoveryPre": "ฟื้นตัวอีก "
+    },
+    "noData": "ไม่มีข้อมูล",
+    "title": "วันนี้",
+    "tiles": {
+      "bbSub": "สูงสุดวันนี้",
+      "hrvAf": "HRV แกว่งเมื่อเป็น AF",
+      "ecg": "ECG ล่าสุด",
+      "sleep": "นอนล่าสุด"
+    },
+    "mission": {
+      "eyebrow": "ภารกิจวันนี้",
+      "none": "วันนี้ไม่มีแผน"
+    },
+    "week": {
+      "aria": "สัปดาห์นี้",
+      "label": "สัปดาห์นี้ · วิ่งตามแผน",
+      "ofRuns": "/ {{n}} ครั้ง",
+      "noRuns": "ไม่มีวิ่งในแผนสัปดาห์นี้",
+      "runKm": "วิ่ง km",
+      "streakUnit": "ครั้งติด"
+    },
+    "lap": {
+      "dynTitle": {
+        "gct_ms": "Ground contact time — เวลาเท้าแตะพื้นต่อก้าว",
+        "vo_cm": "Vertical oscillation — ตัวกระเด้งขึ้นลง",
+        "vr_pct": "Vertical ratio — กระเด้งเทียบกับช่วงก้าว",
+        "balance_left": "GCT balance ซ้าย/ขวา (ต้องใช้สายคาดอก)"
+      },
+      "empty": "ไม่มีข้อมูลรอบ (laps)",
+      "col": {
+        "lap": "รอบ",
+        "kind": "ประเภท",
+        "time": "เวลา"
+      }
+    },
+    "cap": "เพดาน {{cap}}",
+    "zones": {
+      "empty": "ไม่มีข้อมูล HR zone"
+    },
+    "workout": {
+      "latest": "Workout ล่าสุด",
+      "empty": "ยังไม่มีการวิ่ง/เดินในช่วงนี้",
+      "select": "เลือก workout",
+      "time": "เวลา",
+      "distance": "ระยะ",
+      "summary": "รอบวิ่ง {{laps}} · pace เฉลี่ย {{pace}}",
+      "overCap": "เกินเพดาน {{n}} รอบ",
+      "underCap": "ไม่เกินเพดาน {{cap}}",
+      "legendAvg": "รอบวิ่งที่ HR avg เกิน {{cap}}",
+      "yellow": "เหลือง",
+      "legendMax": "HR max เกิน {{max}}",
+      "red": "แดง",
+      "legendCap": "เส้นประ = เพดาน",
+      "zoneTime": "เวลาในแต่ละ HR zone"
+    },
+    "eff": {
+      "title": "HR ที่ pace เดียวกัน",
+      "subtitle": "HR เฉลี่ยของรอบวิ่ง แต่ละครั้ง (ตัวเลข = pace /km) · pace เดิมแต่ HR ต่ำลง = ฟิตขึ้น",
+      "viewGroup": "รูปแบบการแสดงผล",
+      "view3d": "3D สนามวิ่ง",
+      "viewGraph": "กราฟ",
+      "empty": "ยังไม่มีการวิ่งแบบมีรอบ",
+      "trace": "HR รอบวิ่ง"
+    },
+    "daily": {
+      "title": "แนวโน้มรายวัน · {{n}} วัน",
+      "subtitle": "บน: Readiness / RHR / HRV · ล่าง: ชั่วโมงนอน (แท่งซ้าย) และ Training load (แท่งขวา)",
+      "empty": "ยังไม่มีข้อมูลรายวัน",
+      "sleepTrace": "นอน (ชม.)"
+    },
+    "who": {
+      "status": {
+        "tooMuch": "เกิน {{n}} นาที · มากเกินไป",
+        "best": "Best · ถึงเป้าสูงสุดแล้ว",
+        "good": "Good · อีก {{n}} นาทีถึง Best",
+        "below": "อีก {{n}} นาทีถึง Good"
+      },
+      "tooMuchLine": "มากเกิน {{n}}",
+      "title": "นาทีออกกำลังต่อสัปดาห์ (WHO)",
+      "subtitle": "Zone 2 (116–134) = ปานกลาง · Zone 3+ (≥135) = หนัก นับ 2 เท่า · เป้า Good 150 / Best 300 นาที · นับเฉพาะกิจกรรมที่บันทึกบนนาฬิกา",
+      "thisWeek": "สัปดาห์นี้ ({{date}})",
+      "split": "ปานกลาง {{mod}} นาที · หนัก {{vig}} นาที (×2)",
+      "modTrace": "ปานกลาง (Z2)",
+      "vigTrace": "หนัก ×2 (Z3+)"
+    },
+    "weekly": {
+      "empty": "ยังไม่มีข้อมูลรายสัปดาห์",
+      "title": "รายสัปดาห์",
+      "subtitle": "สัปดาห์เริ่มวันจันทร์",
+      "col": {
+        "week": "สัปดาห์",
+        "runs": "ครั้ง"
+      }
+    },
+    "plan": {
+      "title": "ทำตามแผน",
+      "done": "ทำแล้ว {{n}}",
+      "missed": "พลาด {{n}}",
+      "rest": "พัก/ไม่นับ",
+      "future": "วันข้างหน้า",
+      "todayKey": "กรอบส้ม = วันนี้",
+      "empty": "ยังไม่มีแผน",
+      "activities": "{{n}} กิจกรรม"
+    },
+    "loading": "กำลังโหลด…",
+    "loadError": "โหลดข้อมูลการออกกำลังไม่ได้: {{error}}"
+  },
+  "recovery": {
+    "kpi": {
+      "noData": "ไม่มีข้อมูล",
+      "sub": "{{date}} · เฉลี่ย 7 วันก่อน {{avg}}",
+      "sleep": "นอน"
+    },
+    "score": "score",
+    "heart": {
+      "title": "หัวใจขณะพัก และคุณภาพการนอน",
+      "subtitle": "RHR ต่ำลง / HRV สูงขึ้น = ฟื้นตัวดี · HRV แกว่งมากเมื่อเป็น AF · Sleep score แกนขวา",
+      "empty": "ยังไม่มีข้อมูล RHR / HRV / Sleep score",
+      "chart": "กราฟ RHR, HRV และ Sleep score รายวัน"
+    },
+    "stages": {
+      "title": "ระยะการนอน",
+      "subtitle": "ชั่วโมงต่อคืน แยกตามระยะ · คืนนับจากวันที่เข้านอน",
+      "empty": "ยังไม่มีข้อมูลระยะการนอน",
+      "chart": "กราฟแท่งซ้อนระยะการนอนรายคืน",
+      "deep_h": "หลับลึก",
+      "rem_h": "REM",
+      "light_h": "หลับตื้น",
+      "awake_h": "ตื่น"
+    },
+    "readiness": {
+      "title": "Training Readiness และ Body Battery",
+      "subtitle": "แท่ง = Body Battery สูงสุดของวัน · เส้น = Training Readiness · ต่ำกว่า 50 → วันเบา",
+      "empty": "ยังไม่มีข้อมูล Readiness / Body Battery",
+      "chart": "กราฟ Training Readiness และ Body Battery รายวัน"
+    },
+    "loadError": "โหลดข้อมูลฟื้นตัวไม่ได้: {{error}}"
+  },
+  "plan": {
+    "kind": {
+      "rest": "พัก",
+      "walk": "เดิน",
+      "strength": "Strength",
+      "run": "Easy",
+      "long": "Long",
+      "test": "Test"
+    },
+    "step": {
+      "warmup": "วอร์มอัพ",
+      "cooldown": "คูลดาวน์",
+      "interval": "วิ่ง",
+      "recovery": "เดิน"
+    },
+    "library": {
+      "title": "Workouts ในแผน",
+      "subtitle": "ขั้นตอนที่จะส่งเข้านาฬิกา · ตัวเลขหลัง @ = HR เป้าหมาย (bpm)",
+      "steps": "ขั้นตอน"
+    },
+    "loadError": "โหลดแผนไม่ได้: {{error}}",
+    "loading": "กำลังโหลดแผน…",
+    "empty": "ยังไม่มีแผนซ้อม",
+    "title": "Base Plan · {{days}} วัน",
+    "subtitle": "Easy = HR 115–128 (พูดเป็นประโยคได้) · เกิน 150 หรือ HR ไม่สัมพันธ์กับความเหนื่อย → หยุดเดิน วัด ECG · ไม่ใช้ Garmin Coach",
+    "weekRange": "{{from}} ถึง {{to}}",
+    "pastWeeks": "สัปดาห์ที่ผ่านมา ({{n}})",
+    "push": {
+      "loginFirst": "Login Garmin ก่อนส่ง",
+      "sending": "กำลังส่ง…",
+      "send": "ส่ง {{n}} workouts เข้า Garmin",
+      "keyReadOnly": "Personal API key อ่านได้อย่างเดียว ส่ง workout ไม่ได้ → ตั้งค่า → Garmin → เข้าสู่ระบบด้วย email/password (และ MFA) หนึ่งครั้ง",
+      "result": {
+        "uploaded": "สร้าง workout ใหม่ {{n}}",
+        "reused": "ใช้ของเดิม {{n}}",
+        "replaced": "อัปเดต {{n}}",
+        "scheduled": "ลงปฏิทิน {{n}} วัน",
+        "alreadyScheduled": "มีอยู่แล้ว {{n}}",
+        "unscheduled": "ลบออกจากปฏิทิน {{n}}",
+        "next": "Sync นาฬิกาแล้วเปิด Training Calendar"
+      }
+    }
+  },
+  "doctor": {
+    "loadError": "สร้างรายงานไม่ได้: {{error}}",
+    "loading": "กำลังสร้างรายงาน…",
+    "print": "Print / Save PDF",
+    "avgHr": "Avg HR",
+    "maxHr": "Max HR",
+    "summary": {
+      "title": "Exercise & Rhythm Summary · {{start}} → {{end}}",
+      "dob": "DOB {{date}}",
+      "medications": "Medications: {{list}}",
+      "zones": "Personal HR zones (talk test, not age formula): easy {{easy}} bpm · talk breaks ≈ {{talk}} · stop alert {{stop}}",
+      "generated": "Generated {{at}} from device data (Garmin, Apple Watch). Source data is consumer-grade; not a diagnostic record."
+    },
+    "findings": "Key findings",
+    "dose": {
+      "title": "Exercise dose · {{min}} min/week average",
+      "totals": "{{sessions}} sessions · {{total}} min total (run {{run}} · walk {{walk}} · other {{other}}) · {{km}} km",
+      "week": "Week",
+      "sessions": "Sessions",
+      "runMin": "Run min",
+      "walkMin": "Walk min",
+      "otherMin": "Other min",
+      "stepsPerDay": "Steps/day"
+    },
+    "sessions": {
+      "title": "Sessions",
+      "date": "Date",
+      "time": "Time",
+      "type": "Type",
+      "loggedAs": "Logged as",
+      "min": "Min",
+      "device": "Device"
+    },
+    "rhythm": {
+      "title": "Rhythm",
+      "ecgCounts": "ECG classifications, last 6 months: {{list}}",
+      "none": "none",
+      "ecgPeriod": "ECG this period",
+      "classification": "Classification",
+      "afBurden": "Apple AFib History (weekly % time in AF): {{list}}"
+    },
+    "vitals": {
+      "title": "Vitals",
+      "measure": "Measure",
+      "period": "This period",
+      "prior": "Previous 90 days",
+      "restingHr": "Resting HR (bpm)",
+      "walkingHr": "Walking HR (bpm)",
+      "weight": "Weight (kg)",
+      "spo2": "SpO₂ lowest daily mean (%)",
+      "sleep": "Sleep (h/night)"
+    },
+    "labs": {
+      "title": "Lab results · {{date}} · {{source}}",
+      "test": "Test",
+      "result": "Result",
+      "reference": "Reference",
+      "flag": "Flag",
+      "previous": "Previous"
+    },
+    "adjustments": "Proposed plan adjustments (for clinician approval)",
+    "questions": "Questions for this visit",
+    "monitoring": {
+      "title": "Monitoring to discuss (medication-related)",
+      "reason": "Reason",
+      "last": "Last result"
+    },
+    "notes": {
+      "title": "Clinician notes / exercise prescription",
+      "limit": "Max HR / effort limit: ________________",
+      "intervals": "Intervals allowed: ☐ yes ☐ no",
+      "labs": "Labs ordered for next visit: ______________________________________________",
+      "next": "Next visit: ____________",
+      "signature": "Signature: ____________________"
+    }
+  },
+  "settings": {
+    "garmin": {
+      "status": "สถานะการเชื่อมต่อ",
+      "checking": "กำลังตรวจสอบ…",
+      "connection": {
+        "none": "ยังไม่ได้เชื่อม",
+        "api_key": "Personal API key (อ่านอย่างเดียว ส่ง workout ไม่ได้)",
+        "login": "เข้าสู่ระบบด้วยอีเมลแล้ว",
+        "both": "API key + เข้าสู่ระบบด้วยอีเมล"
+      },
+      "connect": "เชื่อมต่อ",
+      "reconnect": "เชื่อมต่อใหม่",
+      "disconnect": "ตัดการเชื่อมต่อ",
+      "confirmDisconnect": "ยืนยันตัดการเชื่อมต่อ",
+      "disconnectHelp": "ลบ token และ API key ออกจากเครื่องนี้ ข้อมูลที่ซิงค์แล้วยังอยู่ · ซิงค์อัตโนมัติจะหยุด",
+      "disconnecting": "กำลังตัด…",
+      "method": "วิธีเชื่อม Garmin",
+      "tab": {
+        "key": "Personal API key",
+        "login": "อีเมล + รหัสผ่าน"
+      },
+      "keyHelp": "สร้าง key ที่ Garmin Connect → Settings → Personal API Token แล้ววางที่นี่ ใช้อ่านข้อมูลรายวันได้ แต่ส่ง workout เข้านาฬิกาไม่ได้ (ต้องเข้าสู่ระบบด้วยอีเมล)",
+      "openTokenPage": "เปิดหน้า Personal API Token",
+      "copyLink": "คัดลอกลิงก์",
+      "linkCopied": "คัดลอกลิงก์แล้ว",
+      "checkingKey": "กำลังตรวจสอบ…",
+      "saveKey": "บันทึก key",
+      "mfaEmail": "Garmin ส่งรหัส 6 หลักไปที่อีเมลของคุณ",
+      "mfaApp": "ใส่รหัส 6 หลักจากแอปยืนยันตัวตน (หรือที่ Garmin ส่งให้)",
+      "mfaLabel": "รหัสยืนยัน (MFA)",
+      "mfaWrong": "รหัสยืนยันไม่ถูกต้อง ลองอีกครั้ง",
+      "verifying": "กำลังยืนยัน…",
+      "verify": "ยืนยัน",
+      "loginHelp": "จำเป็นสำหรับส่ง workout เข้านาฬิกา, Training Readiness และ running dynamics · รหัสผ่านไม่ถูกเก็บ เก็บเฉพาะ token ในเครื่อง",
+      "email": "อีเมล Garmin",
+      "password": "รหัสผ่าน",
+      "signingIn": "กำลังเข้าสู่ระบบ…",
+      "signIn": "เข้าสู่ระบบ"
+    },
+    "profile": {
+      "title": "โปรไฟล์",
+      "subtitle": "ใช้กับโซนหัวใจ การเตือนบนนาฬิกา และรายงานแพทย์",
+      "loading": "กำลังโหลดโปรไฟล์",
+      "save": "บันทึกโปรไฟล์",
+      "saved": "บันทึกโปรไฟล์แล้ว",
+      "name": "ชื่อ",
+      "birth": "วันเกิด",
+      "conditions": "โรคประจำตัว",
+      "removeItem": "ลบ {{name}}",
+      "addCondition": "เพิ่มโรคประจำตัว",
+      "conditionPlaceholder": "เช่น Atrial fibrillation แล้วกด Enter",
+      "add": "เพิ่ม",
+      "meds": "ยาที่ใช้ประจำ",
+      "medName": "ชื่อยา {{n}}",
+      "medPlaceholder": "ชื่อยา เช่น Pradaxa (dabigatran)",
+      "medClass": "กลุ่มยา {{n}}",
+      "medClasses": {
+        "anticoagulant_doac": "ยาต้านการแข็งตัวของเลือด (DOAC)",
+        "beta_blocker": "Beta blocker",
+        "antiarrhythmic_amiodarone": "Amiodarone",
+        "other": "อื่น ๆ"
+      },
+      "removeMed": "ลบยา {{name}}",
+      "addMed": "เพิ่มยา",
+      "zones": "โซนหัวใจ (bpm)",
+      "zonesHelp": "ตั้งตามคำแนะนำแพทย์ · ใช้กับแผนซ้อม การเตือนบนนาฬิกา และรายงานแพทย์",
+      "easyLow": "Easy ขอบล่าง",
+      "easyHigh": "Easy ขอบบน",
+      "easyHighHelp": "เพดาน HR เฉลี่ยต่อรอบ",
+      "talk": "พูดไม่เป็นประโยค",
+      "talkHelp": "Talk test break",
+      "alert": "เตือนบนนาฬิกา",
+      "alertHelp": "นาฬิกาสั่นเมื่อเกิน",
+      "stop": "หยุดทันที",
+      "stopHelp": "Stop alert → เดิน วัด ECG",
+      "err": {
+        "range": "ใส่ 60–220 bpm",
+        "easyHigh": "ต้องมากกว่าขอบล่าง",
+        "alert": "ไม่ควรต่ำกว่าขอบบน Easy",
+        "stop": "ไม่ควรต่ำกว่าค่าเตือนนาฬิกา",
+        "name": "ใส่ชื่อ"
+      }
+    },
+    "import": {
+      "title": "นำเข้าข้อมูล",
+      "nothingNew": "ไม่มีรายการใหม่",
+      "running": "กำลังนำเข้า…",
+      "done": "นำเข้าแล้ว: {{counts}}",
+      "choose": "เลือกไฟล์…",
+      "appleHelp": "ไฟล์ export.zip หรือ export.xml จากแอป Health → รูปโปรไฟล์ → ส่งออกข้อมูลสุขภาพทั้งหมด",
+      "labsTitle": "ผลแล็บ (JSON)",
+      "labsSummary": "ล่าสุด {{date}} · {{source}} · {{n}} รายการ · ผิดปกติ {{flagged}}",
+      "noLabs": "ยังไม่มีผลแล็บ",
+      "devNote": "โหมดเบราว์เซอร์ (dev): ใส่ path ไฟล์เอง และผลนำเข้าเป็นข้อมูลจำลอง"
+    },
+    "appearance": {
+      "title": "การแสดงผล",
+      "theme": "ธีม",
+      "dark": "มืด",
+      "light": "สว่าง"
+    },
+    "about": {
+      "title": "เกี่ยวกับ Pulse Run",
+      "body": "แอปช่วยซ้อมวิ่งแบบคุมหัวใจ ข้อมูลทั้งหมดเก็บในเครื่องนี้ · ไม่ใช่อุปกรณ์การแพทย์ ปรึกษาแพทย์ก่อนปรับการซ้อม"
+    }
+  },
+  "onboarding": {
+    "title": "ตั้งค่าเริ่มต้น",
+    "sub": "4 ขั้นตอน ใช้เวลาไม่กี่นาที",
+    "steps": "ขั้นตอน",
+    "stepNum": "ขั้น {{n}}",
+    "step": {
+      "garmin": "เชื่อม Garmin",
+      "profile": "โปรไฟล์",
+      "plan": "แผนซ้อม",
+      "sync": "ซิงค์ครั้งแรก"
+    },
+    "garmin": {
+      "title": "เชื่อม Garmin",
+      "sub": "เลือกวิธีใดวิธีหนึ่ง เชื่อมทั้งสองแบบได้ภายหลังในตั้งค่า",
+      "skip": "ข้ามไปก่อน"
+    },
+    "profile": {
+      "sub": "ใช้กับโซนหัวใจ การเตือนบนนาฬิกา และรายงานแพทย์ · เก็บในเครื่องเท่านั้น",
+      "save": "บันทึกและไปต่อ"
+    },
+    "plan": {
+      "title": "แผนซ้อม AF Base",
+      "sub": "แผนเริ่มต้น: วิ่งสลับเดินคุม HR ในโซน Easy · ปรับได้ภายหลังในหน้าแผนซ้อม",
+      "loading": "กำลังโหลดแผน",
+      "preview": "ตัวอย่างแผน",
+      "pushHint": "ส่ง {{n}} workouts เข้า Garmin Connect แล้ว Sync นาฬิกา เพื่อให้นาฬิกาเตือนเมื่อ HR เกินเพดาน (ไม่บังคับ)",
+      "needsLogin": "ส่ง workout เข้านาฬิกาต้องเข้าสู่ระบบ Garmin ด้วยอีเมล ทำได้ภายหลังในตั้งค่า",
+      "pushed": "ส่งแล้ว: ใหม่ {{uploaded}} · ใช้ของเดิม {{reused}} · ลงปฏิทิน {{scheduled}} วัน",
+      "push": "ส่งเข้า Garmin"
+    },
+    "sync": {
+      "title": "ซิงค์ครั้งแรก",
+      "sub": "ดึงกิจกรรมย้อนหลัง 120 วัน และข้อมูลรายวัน 60 วันจาก Garmin · อาจใช้เวลาหลายนาที",
+      "notConnected": "ยังไม่ได้เชื่อม Garmin จึงยังซิงค์ไม่ได้ · เชื่อมได้ภายหลังในตั้งค่า",
+      "progress": "ความคืบหน้าการซิงค์",
+      "progressDone": "เสร็จแล้ว",
+      "done": "ซิงค์เสร็จแล้ว ข้อมูลพร้อมใช้งาน",
+      "background": "เข้าแอปได้เลย การซิงค์จะทำงานต่อเบื้องหลัง และซิงค์อัตโนมัติทุก 2 ชั่วโมง",
+      "start": "เริ่มใช้งาน",
+      "enter": "เข้าแอป"
+    }
+  },
+  "form": {
+    "zone": {
+      "purple": "ดีมาก",
+      "blue": "ดี",
+      "green": "ปานกลาง",
+      "orange": "ควรปรับ",
+      "red": "ต้องแก้"
+    },
+    "balanceZone": {
+      "green": "สมดุลดี",
+      "orange": "เอียงเล็กน้อย",
+      "red": "เอียงมาก"
+    },
+    "cue": {
+      "none": "ไม่ต้องปรับ",
+      "cadence": "ก้าวสั้นลงและถี่ขึ้น (ลองเมโทรนอม 175)",
+      "gct": "เท้าเบาและไว ลงเท้าใต้สะโพก",
+      "vo": "วิ่งตัวตรง คิดว่าพุ่งไปข้างหน้า ไม่ใช่เด้งขึ้น",
+      "vrPace": "ไม่ต้องฝืนก้าวให้ยาวขึ้น — VR จะลดเองเมื่อวิ่งเร็วขึ้น",
+      "balance": "สังเกตน่องและเอ็นร้อยหวายข้าง{{side}} ถ้าตึงหรือเจ็บให้ลดระยะ"
+    },
+    "verdict": {
+      "title": {
+        "good": "ท่าวิ่งดี",
+        "ok": "ท่าวิ่งใช้ได้ ปรับอีกนิด",
+        "work": "ท่าวิ่งควรปรับ"
+      },
+      "join": "{{head}} และ {{last}}",
+      "strengths": "เด่นที่ {{list}}",
+      "allInRange": "ทุกค่าอยู่ในเกณฑ์",
+      "paceVr": " · VR ที่สูงมาจาก pace ช้า ไม่ใช่ท่าผิด",
+      "tip": " — ถ้าอยากพัฒนาต่อ: {{cue}}",
+      "keep": " — รักษาท่านี้ไว้",
+      "one": "ปรับเรื่องเดียวคือ {{label}}: {{cue}}",
+      "many": "ควรปรับ {{n}} เรื่อง ({{list}}) เริ่มจาก {{label}}: {{cue}}"
+    },
+    "side": {
+      "left": "ซ้าย",
+      "right": "ขวา"
+    },
+    "review": {
+      "label": {
+        "cadence": "Cadence",
+        "stride_cm": "ช่วงก้าว",
+        "gct_ms": "GCT",
+        "vo_cm": "VO",
+        "vr_pct": "VR",
+        "balance_left": "สมดุล L/R"
+      }
+    },
+    "delta": {
+      "same": "เท่าเดิม",
+      "longer": "ยาวขึ้น",
+      "shorter": "สั้นลง",
+      "better": "ดีขึ้น",
+      "worse": "แย่ลง"
+    },
+    "meaning": {
+      "cadence": {
+        "good": "ก้าวถี่ดี ลงเท้าเบา แรงกระแทกเข่าน้อย",
+        "neutral": "ก้าวถี่ระดับกลาง",
+        "bad": "ก้าวช้าไป แต่ละก้าวมักยาวและลงเท้าหนัก"
+      },
+      "gct": {
+        "good": "เท้าแตะพื้นสั้น เด้งออกไว เสียแรงน้อย",
+        "neutral": "เท้าแตะพื้นนานระดับกลาง ปกติของการวิ่งเบา",
+        "bad": "เท้าค้างบนพื้นนาน เสียแรงทุกก้าว"
+      },
+      "vo": {
+        "good": "ตัวกระเด้งขึ้นลงน้อย ประหยัดแรง",
+        "neutral": "ตัวกระเด้งขึ้นลงระดับกลาง",
+        "bad": "ตัวกระเด้งสูง แรงไปทางขึ้นมากกว่าไปข้างหน้า"
+      },
+      "vr": {
+        "good": "กระเด้งน้อยเมื่อเทียบกับระยะก้าว วิ่งคุ้มแรง",
+        "neutral": "สัดส่วนกระเด้งต่อระยะก้าวระดับกลาง",
+        "bad": "กระเด้งมากเมื่อเทียบกับระยะก้าว เสียแรงไปกับการขึ้นลง",
+        "explained": "VR สูงเพราะก้าวสั้นตาม pace ช้าของการวิ่งเบา ไม่ใช่เพราะตัวกระเด้ง (VO อยู่ในเกณฑ์ดี)"
+      },
+      "stride": "ไม่มีโซน Garmin — ช่วงก้าวยาวขึ้นเองเมื่อวิ่งเร็วขึ้นหรือฟิตขึ้น",
+      "balance": {
+        "side": "เท้า{{side}}แตะพื้นนานกว่าอีกข้าง",
+        "even": "เท้าซ้ายและขวาแตะพื้นนานพอ ๆ กัน"
+      }
+    },
+    "see": {
+      "cadence": "จังหวะที่ขาสองข้างสลับกันลงพื้น",
+      "stride": "ระยะระหว่างยอดคลื่นสะโพกสองยอด (ความยาวคลื่น)",
+      "gct": "วงบนพื้นทุกครั้งที่เท้าลง สีตามโซน GCT",
+      "vo": "ความสูงของคลื่นเส้นสะโพก (ขยาย 3 เท่าให้เห็นชัด)",
+      "vr": "ความแบนของคลื่น = ความสูง ÷ ความยาว ยิ่งแบนยิ่งคุ้มแรง",
+      "balanceSide": "เท้า{{side}}เปลี่ยนเป็นสีเตือน = ข้างที่แตะพื้นนานกว่า",
+      "balanceEven": "เท้าทั้งสองข้างสีเดียวกับตัว = ลงน้ำหนักเท่ากัน"
+    },
+    "panel": {
+      "heading": "สรุปท่าวิ่ง",
+      "hint": "ชี้หรือแตะแต่ละข้อเพื่อดูจุดนั้นในภาพ 3D",
+      "deltaTitle": "เทียบกับรอบ {{date}} (สายคาดอก): {{prev}}",
+      "deltaSr": "เทียบกับรอบก่อน {{prev}}",
+      "see": "ในภาพ: {{see}}",
+      "try": "ลอง: {{cue}}",
+      "note": "ดีขึ้น / แย่ลง เทียบกับรอบ {{date}} ที่ใส่สายคาดอก"
+    },
+    "metric": {
+      "cadence": {
+        "label": "Cadence",
+        "hint": "ก้าวต่อนาที ยิ่งสูงยิ่งลงเท้าเบา ลดแรงกระแทกเข่า"
+      },
+      "stride_cm": {
+        "label": "ช่วงก้าว",
+        "hint": "ระยะต่อก้าว ยาวขึ้นเองเมื่อฟิตขึ้น ไม่ต้องฝืนก้าวยาว"
+      },
+      "gct_ms": {
+        "label": "GCT",
+        "hint": "เวลาเท้าแตะพื้นต่อก้าว ยิ่งสั้นยิ่งเด้งไว เสียแรงน้อย"
+      },
+      "vo_cm": {
+        "label": "VO",
+        "hint": "ตัวกระเด้งขึ้นลง ยิ่งต่ำยิ่งประหยัดแรง"
+      },
+      "vr_pct": {
+        "label": "VR",
+        "hint": "กระเด้งเทียบกับช่วงก้าว ยิ่งต่ำยิ่งวิ่งได้คุ้มแรง"
+      },
+      "balance_left": {
+        "label": "สมดุล L/R",
+        "hint": "เวลาแตะพื้นเท้าซ้าย/ขวา ยิ่งใกล้ 50/50 ยิ่งดี"
+      },
+      "power_w": {
+        "label": "Power",
+        "hint": "กำลังที่ใช้วิ่ง เทียบกันได้ที่ pace เดียวกัน"
+      }
+    },
+    "gauge": {
+      "aria": "ตำแหน่งในโซน Garmin {{pct}}%",
+      "leanLeft": "เอียงซ้าย",
+      "leanRight": "เอียงขวา",
+      "low": "ต่ำ",
+      "high": "สูง"
+    },
+    "tile": {
+      "noPrev": "ไม่มีรอบที่ใส่สายคาดอกให้เทียบ",
+      "vs": "เทียบกับ {{name}} ({{date}}): {{value}}",
+      "needsStrap": "ต้องใส่สายคาดอก HRM-Pro / HRM 600"
+    },
+    "trend": {
+      "dir": {
+        "up": "สูง = ดี",
+        "down": "ต่ำ = ดี",
+        "center": "ใกล้ 50 = ดี"
+      },
+      "noData": "ไม่มีข้อมูล",
+      "hoverPace": "pace {{pace}} /km"
+    },
+    "strap": {
+      "no": "ไม่มีสายคาดอก",
+      "yes": "ใส่สายคาดอก"
+    },
+    "card": {
+      "title": "ท่าวิ่ง",
+      "subtitle": "จาก Garmin running dynamics · ค่า GCT / VO / VR / สมดุล L/R แม่นและเทียบกันได้เฉพาะรอบที่ใส่สายคาดอก (HRM-Pro / HRM 600)",
+      "fallback": "workout ที่เลือกไม่ใช่การวิ่ง จึงแสดงการวิ่งล่าสุด",
+      "arrows": "ลูกศรเทียบกับรอบก่อนหน้าที่ใส่สายคาดอก (เขียว = ดีขึ้น · แดง = แย่ลง)",
+      "loading3d": "กำลังโหลดภาพ 3D",
+      "empty": "ยังไม่มีข้อมูลท่าวิ่ง — ต้องเป็นการวิ่งที่บันทึกด้วยนาฬิกา Garmin",
+      "trendTitle": "แนวโน้ม 120 วัน",
+      "trendEmpty": "ยังไม่มีการวิ่งใน 120 วันที่ผ่านมา",
+      "legend": "แถบสีพื้นหลัง = โซน Garmin · จุดใหญ่ = รอบที่แสดงด้านบน"
+    },
+    "track": {
+      "noGL": "อุปกรณ์หรือเบราว์เซอร์นี้แสดงภาพ 3D ไม่ได้ (ไม่รองรับ WebGL) — แสดงเป็นกราฟแทน",
+      "trend": {
+        "base": "ฐานเทียบ",
+        "baseLabel": "รอบเก่าสุดที่ใช้เทียบ",
+        "better": "ดีขึ้น {{d}} จากรอบเก่าสุด",
+        "worse": "แย่ลง {{d}} จากรอบเก่าสุด",
+        "same": "= เท่าเดิม",
+        "sameLabel": "เท่ากับรอบเก่าสุด"
+      },
+      "aria": "ลู่วิ่ง {{n}} เลน: นักวิ่งแต่ละเลนวิ่งตาม pace จริงของรอบนั้น หัวใจเต้นตาม HR เฉลี่ย",
+      "captionBold": "วิ่งเร็วเท่าเดิมแต่หัวใจเต้นช้าลง = ฟิตขึ้น",
+      "caption": "ใครวิ่งเร็วกว่าจะนำหน้า · หัวใจเต้นตาม HR เฉลี่ยจริง (เขียว ≤ {{cap}} · เหลือง ≤ {{warn}} · แดง เกินเพดาน)",
+      "tableCaption": "รายละเอียดแต่ละเลน ใหม่สุดอยู่บน",
+      "col": {
+        "date": "วันที่",
+        "effTitle": "HR เฉลี่ย ÷ ความเร็ว (กม./ชม.) ยิ่งต่ำยิ่งดี",
+        "eff": "HR ต่อความเร็ว",
+        "vsOldest": "เทียบรอบเก่าสุด"
+      },
+      "note": "HR ต่อความเร็ว = HR เฉลี่ย ÷ ความเร็ว (กม./ชม.) · ยิ่งต่ำยิ่งดี: ใช้หัวใจน้อยลงเพื่อความเร็วเท่ากัน"
+    },
+    "anim": {
+      "pauseAria": "หยุดภาพเคลื่อนไหวชั่วคราว",
+      "playAria": "เล่นภาพเคลื่อนไหว",
+      "pause": "หยุด",
+      "play": "เล่น",
+      "speedGroup": "ความเร็วภาพ",
+      "speed": "ความเร็ว {{s}} เท่า"
+    },
+    "runner": {
+      "noGL": "อุปกรณ์หรือเบราว์เซอร์นี้แสดงภาพ 3D ไม่ได้ (ไม่รองรับ WebGL) — ดูสรุปท่าวิ่งและตัวเลขแทน",
+      "summary": "หุ่นจำลองท่าวิ่ง: {{cadence}} ก้าว/นาที ช่วงก้าว {{stride}} ซม. แตะพื้น {{gct}} มิลลิวินาที กระเด้ง {{vo}} ซม. VR {{vr}}%",
+      "refLabel": "ท่าอ้างอิง (กลุ่ม 70–95%)",
+      "prevWithDate": "รอบก่อน ({{date}})",
+      "tagAmp": "ความสูงคลื่น = VO",
+      "tagLen": "ความยาวคลื่น = ช่วงก้าว",
+      "estimated": "ค่าประมาณ",
+      "longerSide": "เท้า{{side}}แตะพื้นนานกว่า",
+      "legendNote": "ขาจะเปลี่ยนสีเฉพาะเมื่อลงน้ำหนักไม่เท่ากัน",
+      "wave": "VR {{vr}}% = กระเด้ง {{vo}} ซม. ต่อก้าว {{stride}} ซม. · คลื่นยิ่งแบนยิ่งประหยัดแรง",
+      "waveNote": "เส้นส้ม = ทางเดินของสะโพกรอบนี้ (ความสูงขยาย 3 เท่า)",
+      "viewGroup": "มุมกล้อง",
+      "view": {
+        "side": "ด้านข้าง",
+        "rear": "ด้านหลัง",
+        "oblique": "เฉียง"
+      },
+      "compareGroup": "เทียบท่าวิ่งกับ",
+      "compareNone": "ไม่เทียบ",
+      "comparePrevTitle": "รอบก่อนที่ใส่สายคาดอก ({{date}})",
+      "comparePrevNone": "ยังไม่มีรอบก่อนหน้าที่ใส่สายคาดอก",
+      "comparePrev": "รอบก่อน",
+      "compareRef": "ท่าอ้างอิง",
+      "refNote": "{{label}} = ค่าโซนสีน้ำเงินของ Garmin: 180 spm · GCT 240 ms · VO 7.0 cm · VR 7.0% · สมดุล 50/50 · ช่วงก้าวเท่าของคุณ ({{stride}} cm).",
+      "refLower": "คลื่นสะโพกของคุณ (ส้ม) เตี้ยกว่าท่าอ้างอิง (เทา) = กระเด้งน้อยกว่า ซึ่งดี",
+      "refHigher": "คลื่นสะโพกของคุณ (ส้ม) สูงกว่าท่าอ้างอิง (เทา) = กระเด้งมากกว่า",
+      "refSame": "คลื่นสะโพกของคุณ (ส้ม) สูงเท่าท่าอ้างอิง (เทา)"
+    }
+  },
+  "ai": {
+    "settings": {
+      "title": "AI โค้ช (OpenRouter)",
+      "subtitle": "ไม่บังคับ แอปทำงานครบโดยไม่ต้องใช้ AI · โค้ชอธิบายและเสนอได้เท่านั้น ตัวเลขความปลอดภัยมาจากแอป",
+      "keyLabel": "OpenRouter API key",
+      "keyHelp": "เก็บไว้ในเครื่องนี้เท่านั้น เป็นไฟล์ที่บัญชีของคุณอ่านได้คนเดียว (แบบเดียวกับ login Garmin)",
+      "keyPlaceholder": "sk-or-v1-…",
+      "keySaved": "บันทึก key แล้ว",
+      "keyMissing": "ยังไม่มี key",
+      "saveKey": "ตรวจและบันทึก key",
+      "savingKey": "กำลังตรวจ…",
+      "clearKey": "ลบ key",
+      "getKey": "สร้าง key ที่ openrouter.ai/keys",
+      "privacyLink": "เปิด ZDR ที่ openrouter.ai/settings/privacy",
+      "keyCheckedUnlimited": "key ใช้ได้ · ไม่จำกัดวงเงิน",
+      "keyChecked": "key ใช้ได้ · เหลือวงเงิน ${{remaining}}",
+      "consentLabel": "ยินยอมส่งข้อมูลสรุปให้ AI",
+      "consentTitle": "ก่อนเปิดใช้: ข้อมูลที่ส่งไป OpenRouter",
+      "consentSent1": "ความพร้อม การฟื้นตัว HR ขณะพัก HRV และการนอน 7 วันล่าสุด (ค่าที่คำนวณแล้ว)",
+      "consentSent2": "สรุปการวิ่ง 3 ครั้งล่าสุด (เวลา ระยะ HR และค่าท่าวิ่ง) และนาทีออกกำลังรายสัปดาห์",
+      "consentSent3": "แผน 7 วันข้างหน้า (ประเภทและ workout) และโซนหัวใจของคุณ",
+      "consentSent4": "คำถามที่คุณพิมพ์",
+      "consentNotSent": "ไม่ส่ง: ชื่อ วันเกิด ชื่อยาหรือโรค ผลแล็บ ผล ECG ตำแหน่ง GPS ชื่อกิจกรรม",
+      "consentZdr": "ทุกคำขอบังคับ Zero Data Retention (provider.zdr) ผู้ให้บริการไม่เก็บข้อมูล · แนะนำให้เปิด ZDR ในบัญชีด้วยที่ openrouter.ai/settings/privacy",
+      "consentCost": "ค่าใช้จ่ายคิดจากเครดิต OpenRouter ของคุณ แอปแสดงค่าโดยประมาณทุกคำตอบ",
+      "shareLabel": "ส่งบริบทโรคแบบทั่วไป",
+      "shareHelp": "ส่งเพียง af / beta_blocker / anticoagulant เป็นจริงหรือเท็จ ไม่ส่งชื่อโรคหรือชื่อยา",
+      "modelLabel": "โมเดล (เฉพาะที่รองรับ ZDR)",
+      "modelHelp": "${{prompt}} / ${{completion}} ต่อล้าน token (เข้า/ออก)",
+      "modelsStale": "โหลดรายชื่อโมเดลใหม่ไม่ได้ ใช้รายการเดิม",
+      "modelsError": "โหลดรายชื่อโมเดลไม่ได้",
+      "defaultTag": "ค่าเริ่มต้น",
+      "test": "ทดสอบการเชื่อมต่อ",
+      "testing": "กำลังทดสอบ…",
+      "testOk": "เชื่อมต่อได้ · {{model}} · {{cost}}",
+      "saved": "บันทึกแล้ว",
+      "confirmClear": "ลบ key ออกจากเครื่องนี้? สรุปที่เก็บไว้จะถูกลบด้วย",
+      "confirmClearYes": "ยืนยันลบ key",
+      "cancel": "ยกเลิก"
+    },
+    "card": {
+      "title": "สรุปสัปดาห์จาก AI",
+      "setupTitle": "AI โค้ช (ไม่บังคับ)",
+      "setupText": "ให้ AI สรุปสัปดาห์และตอบคำถามการซ้อมจากข้อมูลสรุปของคุณ ต้องใช้ OpenRouter API key",
+      "setupCta": "ตั้งค่า AI โค้ช",
+      "consentText": "บันทึก key แล้ว แต่ยังไม่ได้ยินยอมการส่งข้อมูล",
+      "generate": "สร้างสรุป",
+      "refresh": "สร้างใหม่",
+      "generating": "กำลังสรุป…",
+      "empty": "กด \"สร้างสรุป\" เพื่อให้ AI สรุปสัปดาห์นี้ (สรุปเก็บไว้ทั้งวัน ไม่เสียเงินซ้ำ)",
+      "cachedTag": "สรุปของวันนี้",
+      "highlights": "ประเด็นสำคัญ",
+      "disclaimer": "ไม่ใช่คำแนะนำทางการแพทย์",
+      "ask": "ถามโค้ช"
+    },
+    "panel": {
+      "title": "ถามโค้ช",
+      "close": "ปิด",
+      "modeAsk": "ถาม",
+      "modePropose": "ขอปรับแผน",
+      "quick1": "วันนี้ควรวิ่งอะไร",
+      "quick2": "ทำไมสัปดาห์นี้เหนื่อย",
+      "quick3": "ท่าวิ่งควรปรับอะไร",
+      "askPlaceholder": "ถามเรื่องการซ้อม การฟื้นตัว หรือท่าวิ่ง…",
+      "proposePlaceholder": "เช่น \"สัปดาห์นี้ล้า ขอลด Long วันอาทิตย์\"",
+      "send": "ส่ง",
+      "sending": "กำลังคิด…",
+      "you": "คุณ",
+      "coach": "โค้ช",
+      "refusedTag": "นอกขอบเขต · ปรึกษาแพทย์",
+      "emergencyTag": "ความปลอดภัย",
+      "proposeIntro": "โค้ชเสนอได้เท่านั้น แอปจะตรวจข้อเสนอ (เพดาน HR, workout ในคลัง, วันที่) ก่อนให้คุณยืนยัน",
+      "proposalTitle": "ข้อเสนอปรับแผน",
+      "proposalInvalid": "แอปไม่อนุญาตข้อเสนอนี้",
+      "proposalEmpty": "โค้ชไม่เสนอการเปลี่ยนแปลง",
+      "colDate": "วัน",
+      "colFrom": "เดิม",
+      "colTo": "ใหม่",
+      "colReason": "เหตุผล",
+      "confirm": "ยืนยันปรับแผน",
+      "applying": "กำลังบันทึก…",
+      "cancel": "ยกเลิก",
+      "applied": "ปรับแผนแล้ว {{count}} วัน · ยังไม่ได้ส่งเข้านาฬิกา",
+      "push": "ส่งเข้า Garmin",
+      "pushing": "กำลังส่ง…",
+      "pushed": "ส่งเข้า Garmin แล้ว → Sync นาฬิกา",
+      "pushNeedsLogin": "ส่ง workout ต้องเข้าสู่ระบบ Garmin ด้วยอีเมลในตั้งค่า",
+      "cancelled": "ยกเลิกข้อเสนอแล้ว",
+      "disclaimer": "ไม่ใช่คำแนะนำทางการแพทย์ · มีอาการผิดปกติให้หยุดและปรึกษาแพทย์"
+    },
+    "meta": "{{model}} · {{cost}}",
+    "noModel": "ไม่ได้เรียก AI",
+    "costUnknown": "ไม่ทราบค่าใช้จ่าย",
+    "costFree": "$0",
+    "costApprox": "≈ ${{usd}}",
+    "errors": {
+      "ai_not_configured": "ยังไม่ได้ตั้งค่า AI โค้ช (ไม่มี API key)",
+      "ai_no_consent": "ยังไม่ได้ยินยอมการส่งข้อมูลให้ AI ในตั้งค่า",
+      "ai_unauthorized": "OpenRouter ไม่ยอมรับ API key นี้",
+      "ai_credits": "เครดิต OpenRouter ไม่พอ เติมเครดิตที่ openrouter.ai",
+      "ai_rate_limited": "OpenRouter จำกัดการเรียกชั่วคราว ลองใหม่ภายหลัง",
+      "ai_api": "OpenRouter ตอบกลับผิดพลาด ลองใหม่หรือเปลี่ยนโมเดล",
+      "ai_no_endpoint": "โมเดลนี้ไม่มี endpoint แบบไม่เก็บข้อมูล (ZDR) ที่รองรับคำขอนี้ เลือกโมเดลอื่นในตั้งค่า",
+      "ai_bad_output": "โมเดลตอบในรูปแบบที่ใช้ไม่ได้ ลองใหม่หรือเปลี่ยนโมเดล",
+      "ai_rejected": "แอปไม่อนุญาตข้อเสนอนี้",
+      "key_file": "อ่านหรือบันทึกไฟล์ API key ไม่ได้",
+      "network": "เชื่อมต่อเครือข่ายไม่ได้"
+    }
+  },
+  "errors": {
+    "not_connected": "ยังไม่ได้เชื่อม Garmin",
+    "needs_login": "ส่ง workout ต้องเข้าสู่ระบบ Garmin ด้วยอีเมล (API key อ่านได้อย่างเดียว)",
+    "mfa_required": "Garmin ขอรหัสยืนยัน (MFA)",
+    "bad_credentials": "อีเมลหรือรหัสผ่านไม่ถูกต้อง",
+    "rate_limited": "Garmin จำกัดการเรียกชั่วคราว ลองใหม่ภายหลัง",
+    "blocked": "Garmin ปฏิเสธการเชื่อมต่อ ลองใหม่ภายหลัง",
+    "session_dead": "Session Garmin หมดอายุ เชื่อมต่อใหม่ในตั้งค่า",
+    "no_mfa_pending": "ไม่มีการขอรหัส MFA ค้างอยู่ เข้าสู่ระบบใหม่",
+    "network": "เชื่อมต่อเครือข่ายไม่ได้"
+  }
+}
