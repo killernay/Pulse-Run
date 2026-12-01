@@ -25,5 +25,9 @@ A plan day whose session is cycling, on the road or indoors.
 _Avoid_: Bike, cycle, spin
 
 **Screening**:
-The questionnaire answered before the first plan, deciding whether the user should see a doctor before training.
-_Avoid_: Assessment, triage, PAR-Q (the screening may or may not use PAR-Q+)
+The questionnaire answered before the first plan, deciding whether the user should see a doctor before training. Its logic follows ACSM 2015; its wording is Pulse Run's own.
+_Avoid_: Assessment, triage, PAR-Q
+
+**Clearance**:
+A doctor's OK to train, recorded with its date; it lasts 12 months and ends early when a new or worse symptom appears.
+_Avoid_: Medical approval, permission, sign-off
