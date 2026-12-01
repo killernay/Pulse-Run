@@ -12,6 +12,7 @@ pub mod labs;
 pub mod num;
 pub mod plan;
 pub mod screening;
+pub mod sport;
 
 /// `source` values used in store rows.
 pub mod source {
@@ -34,6 +35,9 @@ pub enum Error {
     Io(#[from] std::io::Error),
     #[error("{0}")]
     Invalid(String),
+    /// A Ride plan was asked for but the profile has no ride HR zones.
+    #[error("no ride HR zones in the profile: a Ride plan needs them")]
+    NoRideZones,
 }
 
 pub type Result<T, E = Error> = std::result::Result<T, E>;

@@ -198,24 +198,72 @@ pub async fn profile_get(state: State<'_, AppState>) -> CmdResult<Value> {
     .await
 }
 
-/// Saves the profile as given (extra fields such as `alert_high` are kept).
+/// Saves the profile as given (extra fields such as `alert_high` are kept). With
+/// `ride_zones.same_as_run` the four running values are copied into `ride_zones`; other
+/// ride zones must be complete and consistent (or `null`). Stored Ride workouts follow the
+/// new ride zones, and a first plan is created when it was only waiting for them.
 #[tauri::command(rename_all = "snake_case")]
 pub async fn profile_set(
     app: AppHandle,
     state: State<'_, AppState>,
-    profile: Value,
+    mut profile: Value,
 ) -> CmdResult<Value> {
     if !profile.is_object() {
         return Err(CmdError::invalid("the profile must be a JSON object"));
     }
     serde_json::from_value::<Profile>(profile.clone())
         .map_err(|e| CmdError::invalid(format!("profile: {e}")))?;
+    pulse_core::sport::copy_run_zones_if_confirmed(&mut profile);
+    if profile.get("ride_zones").is_some_and(|r| !r.is_null())
+        && pulse_core::sport::ride_zones(&profile).is_none()
+    {
+        return Err(CmdError::invalid(
+            "ride zones need all four values in order (easy low < easy high ≤ alert ≤ stop), \
+             the test and its date, or the doctor's confirmation that the running values apply",
+        ));
+    }
     blocking(state.inner(), move |s| {
-        Ok(s.set_setting(PROFILE_KEY, &profile)?)
+        s.set_setting(PROFILE_KEY, &profile)?;
+        pulse_core::plan::refresh_ride_workouts(s, &profile)?;
+        pulse_core::screening::seed_plan_if_allowed(s, today())?;
+        Ok(())
     })
     .await?;
     sync_task::data_changed(&app, "profile");
     Ok(json!({}))
+}
+
+// ------------------------------------------------------------------ sport
+
+/// The primary Sport and each Sport's zones.
+#[tauri::command(rename_all = "snake_case")]
+pub async fn sport_get(state: State<'_, AppState>) -> CmdResult<pulse_core::sport::SportStatus> {
+    blocking(state.inner(), |s| Ok(pulse_core::sport::status(s)?)).await
+}
+
+/// Sets the primary Sport (`run` or `ride`). With `replace_plan`, plan days after today
+/// become the new Sport's base plan (past days stay); a Ride plan without ride zones is
+/// refused with `no_ride_zones`.
+#[tauri::command(rename_all = "snake_case")]
+pub async fn sport_set(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    sport: String,
+    replace_plan: Option<bool>,
+) -> CmdResult<pulse_core::sport::SportChanged> {
+    let sport = store::Sport::parse(&sport)
+        .ok_or_else(|| CmdError::invalid(format!("unknown sport {sport:?}")))?;
+    let changed = blocking(state.inner(), move |s| {
+        Ok(pulse_core::sport::set_primary(
+            s,
+            sport,
+            replace_plan.unwrap_or(false),
+            today(),
+        )?)
+    })
+    .await?;
+    sync_task::data_changed(&app, "plan");
+    Ok(changed)
 }
 
 // ------------------------------------------------------------------ UI language
@@ -314,12 +362,17 @@ pub async fn recovery(
 
 // ------------------------------------------------------------------ plan
 
-/// The stored plan as trained today (no strides unless the Screening allows them).
+/// The stored plan as trained today (no strides unless the Screening allows them), with
+/// the primary Sport and its zones (the plan page explains a missing Ride plan).
 #[tauri::command(rename_all = "snake_case")]
 pub async fn plan_get(state: State<'_, AppState>) -> CmdResult<Value> {
     blocking(state.inner(), |s| {
         let plan = pulse_core::screening::training_plan(s, today())?;
-        Ok(json!({ "days": plan.day_views(), "workouts": plan.workouts }))
+        Ok(json!({
+            "days": plan.day_views(),
+            "workouts": plan.workouts,
+            "sport": pulse_core::sport::status(s)?,
+        }))
     })
     .await
 }

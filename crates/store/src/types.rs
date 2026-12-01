@@ -8,7 +8,7 @@ use serde_json::Value;
 macro_rules! text_enum {
     ($name:ident { $($variant:ident => $text:literal),+ $(,)? }) => {
         #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-        #[serde(rename_all = "lowercase")]
+        #[serde(rename_all = "snake_case")]
         pub enum $name { $($variant),+ }
 
         impl $name {
@@ -63,7 +63,34 @@ text_enum!(PlanKind {
     Run => "run",
     Long => "long",
     Test => "test",
+    Ride => "ride",
+    LongRide => "long_ride",
+    RideTest => "ride_test",
 });
+
+impl PlanKind {
+    /// The Sport of a training day; `None` for rest, walk and strength days.
+    pub fn sport(self) -> Option<Sport> {
+        match self {
+            PlanKind::Run | PlanKind::Long | PlanKind::Test => Some(Sport::Run),
+            PlanKind::Ride | PlanKind::LongRide | PlanKind::RideTest => Some(Sport::Ride),
+            PlanKind::Rest | PlanKind::Walk | PlanKind::Strength => None,
+        }
+    }
+}
+
+text_enum!(Sport {
+    Run => "run",
+    Ride => "ride",
+});
+
+// `text_enum!` cannot carry `#[default]`.
+#[allow(clippy::derivable_impls)]
+impl Default for Sport {
+    fn default() -> Self {
+        Sport::Run
+    }
+}
 
 /// One daily value of one metric from one source.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -183,6 +210,8 @@ pub struct WorkoutTemplate {
     pub name: String,
     pub description: String,
     pub steps: Value,
+    #[serde(default)]
+    pub sport: Sport,
     pub garmin_workout_id: Option<i64>,
     pub garmin_description: Option<String>,
 }

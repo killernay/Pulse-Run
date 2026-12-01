@@ -381,7 +381,7 @@ pub struct Status {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Updated {
     pub status: Status,
-    /// The AF Base plan was created because a plan is now allowed and none existed.
+    /// The primary Sport's base plan was created because a plan is now allowed and none existed.
     pub plan_seeded: bool,
 }
 
@@ -570,15 +570,22 @@ fn updated(store: &Store, today: NaiveDate) -> Result<Updated> {
     })
 }
 
-/// Creates the AF Base plan when there is none and the latest Screening allows
-/// one. Returns whether it did. Before any Screening, no plan is created.
+/// Creates the primary Sport's base plan when there is none and the latest Screening
+/// allows one. Returns whether it did. Before any Screening, no plan is created; a Ride
+/// plan also waits for ride zones in the profile.
 pub fn seed_plan_if_allowed(store: &Store, today: NaiveDate) -> Result<bool> {
     if !store.plan_range("0000-01-01", "9999-12-31")?.is_empty()
         || !status(store, today)?.decision.plan_allowed
     {
         return Ok(false);
     }
-    Plan::af_base(Plan::af_base_start(today)).save(store)?;
+    let sport = crate::sport::primary_sport(store)?;
+    let profile = crate::sport::profile_json(store)?;
+    match Plan::base(sport, Plan::af_base_start(today), &profile) {
+        Ok(plan) => plan.save(store)?,
+        Err(Error::NoRideZones) => return Ok(false),
+        Err(e) => return Err(e),
+    }
     Ok(true)
 }
 

@@ -232,7 +232,9 @@ pub fn sleep(v: &Value) -> Option<(SleepNight, Vec<SleepStage>)> {
     Some((n, stages))
 }
 
-/// Store kind of a Garmin `activityType.typeKey`.
+/// Store kind of a Garmin `activityType.typeKey`. Motor sports and multisport transitions
+/// (`motorcycling_v2`, `swimToBikeTransition_v2`, …) are `other`, never cycling or running;
+/// `bmx` and the MTB types (`enduro_mtb`, `e_enduro_mtb`) are cycling.
 pub fn activity_kind(type_key: &str) -> ActivityKind {
     let k = type_key.to_ascii_lowercase();
     let cardio = [
@@ -246,7 +248,9 @@ pub fn activity_kind(type_key: &str) -> ActivityKind {
         "jump_rope",
         "fitness_equipment",
     ];
-    if k.contains("run") {
+    if k.starts_with("motor") || k.contains("transition") {
+        ActivityKind::Other
+    } else if k.contains("run") {
         ActivityKind::Running
     } else if k.contains("walk") {
         ActivityKind::Walking
@@ -254,7 +258,12 @@ pub fn activity_kind(type_key: &str) -> ActivityKind {
         ActivityKind::Hiking
     } else if k.contains("strength") {
         ActivityKind::Strength
-    } else if k.contains("cycl") || k.contains("bik") || k.contains("ride") {
+    } else if k.contains("cycl")
+        || k.contains("bik")
+        || k.contains("ride")
+        || k.contains("mtb")
+        || k == "bmx"
+    {
         ActivityKind::Cycling
     } else if cardio.contains(&k.as_str()) {
         ActivityKind::Cardio

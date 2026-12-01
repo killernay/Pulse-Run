@@ -6,9 +6,9 @@
 //! only when the user turned on "share condition context".
 
 use chrono::{Days, NaiveDate};
-use pulse_core::doctor::{HR_FLAG_BPM, PROFILE_KEY};
 use pulse_core::exercise::{self, Band, ExerciseDashboard, FormZones, RunSummary, WhoTargets};
-use pulse_core::plan::{ALERT_HIGH, EASY_HR, Plan, Step, WorkoutDef};
+use pulse_core::plan::{ALERT_HIGH, Plan, Step, WorkoutDef};
+use pulse_core::sport::{self as sports, Sport, SportZones};
 use serde::Serialize;
 use serde_json::Value;
 use store::{PlanKind, Store};
@@ -21,53 +21,37 @@ pub const HISTORY_DAYS: u32 = 28;
 /// cardiologist's OK. Without it, proposals may not schedule intense workouts.
 pub const ALLOW_INTENSITY_KEY: &str = "allow_intensity";
 
-/// Safety numbers owned by code: HR zones from the profile (AF Base defaults otherwise) and
-/// whether intense workouts are allowed. The model sees them; it can never change them.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+/// Safety numbers owned by code: each Sport's HR zones from the profile (AF Base running
+/// defaults otherwise; ride zones only when set), the primary Sport and whether intense
+/// workouts are allowed. The model sees the primary Sport's zones; it can never change them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SafetyLimits {
-    pub easy_low: u32,
-    /// Lap-average ceiling for easy running (the HR cap).
-    pub easy_high: u32,
-    /// Watch alert ceiling.
-    pub alert_high: u32,
-    /// Stop running, walk and check ECG above this.
-    pub stop: u32,
+    pub primary_sport: Sport,
+    pub run: SportZones,
+    /// `None` while the profile has no ride zones.
+    pub ride: Option<SportZones>,
     pub allow_intensity: bool,
 }
 
 impl Default for SafetyLimits {
     fn default() -> Self {
         Self {
-            easy_low: EASY_HR.0,
-            easy_high: EASY_HR.1,
-            alert_high: ALERT_HIGH,
-            stop: HR_FLAG_BPM as u32,
+            primary_sport: Sport::Run,
+            run: SportZones::RUN_DEFAULT,
+            ride: None,
             allow_intensity: false,
         }
     }
 }
 
-fn bpm(v: Option<&Value>) -> Option<u32> {
-    let v = v?;
-    let n = v.as_f64().or_else(|| v.as_str()?.trim().parse().ok())?;
-    (n.is_finite() && (30.0..=250.0).contains(&n)).then(|| n.round() as u32)
-}
-
 impl SafetyLimits {
-    /// Reads the `profile` setting JSON (missing or malformed parts keep the defaults).
+    /// Reads the `profile` setting JSON (missing or malformed parts keep the defaults);
+    /// the primary Sport is running.
     pub fn from_profile(profile: &Value) -> Self {
-        let d = Self::default();
-        let zones = profile.get("hr_zones");
-        let easy = zones.and_then(|z| z.get("easy"));
-        let easy_low = bpm(easy.and_then(|e| e.get(0))).unwrap_or(d.easy_low);
-        let easy_high = bpm(easy.and_then(|e| e.get(1)))
-            .filter(|h| *h > easy_low)
-            .unwrap_or(d.easy_high);
         Self {
-            easy_low,
-            easy_high,
-            alert_high: bpm(profile.get("alert_high")).unwrap_or(d.alert_high),
-            stop: bpm(zones.and_then(|z| z.get("stop_alert"))).unwrap_or(d.stop),
+            primary_sport: Sport::Run,
+            run: sports::run_zones(profile),
+            ride: sports::ride_zones(profile),
             allow_intensity: profile
                 .get(ALLOW_INTENSITY_KEY)
                 .and_then(Value::as_bool)
@@ -75,32 +59,76 @@ impl SafetyLimits {
         }
     }
 
-    pub fn load(store: &Store) -> Result<Self> {
-        Ok(Self::from_profile(&profile_value(store)?))
+    pub fn with_primary(self, primary_sport: Sport) -> Self {
+        Self {
+            primary_sport,
+            ..self
+        }
     }
+
+    pub fn load(store: &Store) -> Result<Self> {
+        Ok(Self::from_profile(&profile_value(store)?)
+            .with_primary(sports::primary_sport(store)?))
+    }
+
+    /// Zones of `sport` (`None` for a Ride without ride zones).
+    pub fn zones(&self, sport: Sport) -> Option<SportZones> {
+        match sport {
+            Sport::Run => Some(self.run),
+            Sport::Ride => self.ride,
+        }
+    }
+
+    /// What the model sees: the primary Sport's zones, `None` without them.
+    pub fn primary(&self) -> Option<HrZonesCtx> {
+        let z = self.zones(self.primary_sport)?;
+        Some(HrZonesCtx {
+            sport: self.primary_sport,
+            easy_low: z.easy_low,
+            easy_high: z.easy_high,
+            alert_high: z.alert_high,
+            stop: z.stop,
+            allow_intensity: self.allow_intensity,
+        })
+    }
+}
+
+/// The primary Sport's HR zones as the model sees them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct HrZonesCtx {
+    pub sport: Sport,
+    pub easy_low: u32,
+    /// Lap-average ceiling (the HR cap).
+    pub easy_high: u32,
+    /// Watch alert ceiling.
+    pub alert_high: u32,
+    /// Stop (walk or stop pedalling) and check ECG above this.
+    pub stop: u32,
+    pub allow_intensity: bool,
 }
 
 /// The raw `profile` setting (`null` when unset or unreadable).
 pub fn profile_value(store: &Store) -> Result<Value> {
-    Ok(match store.setting::<Value>(PROFILE_KEY) {
-        Ok(v) => v.unwrap_or(Value::Null),
-        Err(store::Error::Json(_)) => Value::Null,
-        Err(e) => return Err(e.into()),
-    })
+    Ok(sports::profile_json(store)?)
 }
 
-/// True when any `interval` step has no HR target or a ceiling above the library's watch
-/// alert [`ALERT_HIGH`] (strides, hard intervals). Every run/walk and test workout carries
-/// the easy or test alert range, so only these count as intense.
-pub fn is_intense(w: &WorkoutDef) -> bool {
-    fn walk(steps: &[Step]) -> bool {
+/// True when any `interval` step has no HR target or a ceiling above the watch alert of the
+/// workout's Sport (strides, hard intervals): [`ALERT_HIGH`] for the run library, the ride
+/// zones' alert for rides ([`ALERT_HIGH`] while there are none). Every run/walk, ride and
+/// test workout carries the easy or test alert range, so only these count as intense.
+pub fn is_intense(w: &WorkoutDef, limits: &SafetyLimits) -> bool {
+    fn walk(steps: &[Step], ceiling: u32) -> bool {
         steps.iter().any(|s| match s {
-            Step::Interval(t) => t.hr.is_none_or(|hr| hr.high > ALERT_HIGH),
-            Step::Repeat { steps, .. } => walk(steps),
+            Step::Interval(t) => t.hr.is_none_or(|hr| hr.high > ceiling),
+            Step::Repeat { steps, .. } => walk(steps, ceiling),
             _ => false,
         })
     }
-    walk(&w.steps)
+    let ceiling = match w.sport {
+        Sport::Run => ALERT_HIGH,
+        Sport::Ride => limits.ride.map_or(ALERT_HIGH, |z| z.alert_high),
+    };
+    walk(&w.steps, ceiling)
 }
 
 fn est_min(w: &WorkoutDef) -> i64 {
@@ -204,6 +232,7 @@ pub struct Adherence {
 pub struct WorkoutCtx {
     pub key: String,
     pub label: String,
+    pub sport: Sport,
     pub est_min: i64,
     /// Contains strides or intervals without an easy HR target.
     pub intense: bool,
@@ -229,7 +258,13 @@ pub struct CoachContext {
     pub who_targets: WhoTargets,
     pub plan_adherence_14d: Adherence,
     pub plan_next_7_days: Vec<PlanDayCtx>,
-    pub hr_zones: SafetyLimits,
+    /// The Sport the plan is built for.
+    pub primary_sport: Sport,
+    /// The primary Sport's zones; `None` for Ride before the profile has ride zones.
+    pub hr_zones: Option<HrZonesCtx>,
+    /// Every Sport's limits, for validating proposals; never sent to the model.
+    #[serde(skip)]
+    pub limits: SafetyLimits,
     pub workout_library: Vec<WorkoutCtx>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub conditions: Option<Conditions>,
@@ -363,10 +398,11 @@ pub fn from_parts(
     dash: &ExerciseDashboard,
     plan: &Plan,
     profile: &Value,
+    primary_sport: Sport,
     today: NaiveDate,
     share_conditions: bool,
 ) -> CoachContext {
-    let limits = SafetyLimits::from_profile(profile);
+    let limits = SafetyLimits::from_profile(profile).with_primary(primary_sport);
     let t = &dash.today;
     let week_ago = iso(minus(today, 6));
     let last7: Vec<DayCtx> = dash
@@ -410,7 +446,7 @@ pub fn from_parts(
         .plan
         .iter()
         .filter(|p| p.date >= two_weeks_ago && p.date < iso(today))
-        .filter(|p| exercise::RUN_PLAN_KINDS.contains(&p.kind))
+        .filter(|p| p.kind.sport().is_some())
         .collect();
     let end = iso(plus(today, 6));
     CoachContext {
@@ -459,15 +495,18 @@ pub fn from_parts(
             missed: past_runs.iter().filter(|p| p.done == Some(false)).count(),
         },
         plan_next_7_days: plan_days(plan, &iso(today), &end),
-        hr_zones: limits,
+        primary_sport,
+        hr_zones: limits.primary(),
+        limits,
         workout_library: plan
             .workouts
             .iter()
             .map(|w| WorkoutCtx {
                 key: w.key.clone(),
                 label: w.name.clone(),
+                sport: w.sport,
                 est_min: est_min(w),
-                intense: is_intense(w),
+                intense: is_intense(w, &limits),
             })
             .collect(),
         conditions: share_conditions.then(|| conditions(profile)),
@@ -500,5 +539,13 @@ pub fn build(store: &Store, today: NaiveDate, share_conditions: bool) -> Result<
     let dash = exercise::dashboard(store, today, HISTORY_DAYS)?;
     let plan = Plan::load(store)?;
     let profile = profile_value(store)?;
-    Ok(from_parts(&dash, &plan, &profile, today, share_conditions))
+    let primary = sports::primary_sport(store)?;
+    Ok(from_parts(
+        &dash,
+        &plan,
+        &profile,
+        primary,
+        today,
+        share_conditions,
+    ))
 }

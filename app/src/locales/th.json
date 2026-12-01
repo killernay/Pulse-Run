@@ -93,15 +93,20 @@
       "strength": "Strength",
       "run": "Easy",
       "long": "Long",
-      "test": "Test"
+      "test": "Test",
+      "ride": "ปั่น",
+      "long_ride": "Long Ride",
+      "ride_test": "ทดสอบปั่น"
     },
     "lapKind": {
       "warmup": "วอร์มอัพ",
       "run": "วิ่ง",
       "walk": "เดิน",
+      "ride": "ปั่น",
       "cooldown": "คูลดาวน์",
       "other": "อื่น ๆ"
     },
+    "rideHr": "ปั่น Easy",
     "sync": {
       "lastUpdate": "อัปเดตล่าสุด",
       "statusError": "ดูสถานะไม่ได้",
@@ -130,9 +135,9 @@
     },
     "week": {
       "aria": "สัปดาห์นี้",
-      "label": "สัปดาห์นี้ · วิ่งตามแผน",
+      "label": "สัปดาห์นี้ · ซ้อมตามแผน",
       "ofRuns": "/ {{n}} ครั้ง",
-      "noRuns": "ไม่มีวิ่งในแผนสัปดาห์นี้",
+      "noRuns": "ไม่มีวิ่งหรือปั่นในแผนสัปดาห์นี้",
       "runKm": "วิ่ง km",
       "streakUnit": "ครั้งติด"
     },
@@ -156,7 +161,7 @@
     },
     "workout": {
       "latest": "Workout ล่าสุด",
-      "empty": "ยังไม่มีการวิ่ง/เดินในช่วงนี้",
+      "empty": "ยังไม่มีการวิ่ง/ปั่น/เดินในช่วงนี้",
       "select": "เลือก workout",
       "time": "เวลา",
       "distance": "ระยะ",
@@ -164,6 +169,10 @@
       "overCap": "เกินเพดาน {{n}} รอบ",
       "underCap": "ไม่เกินเพดาน {{cap}}",
       "legendAvg": "รอบวิ่งที่ HR avg เกิน {{cap}}",
+      "legendAvgRide": "รอบปั่นที่ HR avg เกิน {{cap}}",
+      "rideSummary": "รอบปั่น {{laps}} · ความเร็วเฉลี่ย {{speed}} กม./ชม.",
+      "rideNoZones": "ยังเช็ครอบไม่ได้: ใส่โซน HR สำหรับการปั่นในตั้งค่า → โปรไฟล์",
+      "rideAppleOnly": "การปั่นจาก Apple Health นับเฉพาะนาทีออกกำลังกาย (ไม่เช็ครอบ)",
       "yellow": "เหลือง",
       "legendMax": "HR max เกิน {{max}}",
       "red": "แดง",
@@ -256,13 +265,17 @@
       "strength": "Strength",
       "run": "Easy",
       "long": "Long",
-      "test": "Test"
+      "test": "Test",
+      "ride": "ปั่น",
+      "long_ride": "Long Ride",
+      "ride_test": "ทดสอบปั่น"
     },
     "step": {
       "warmup": "วอร์มอัพ",
       "cooldown": "คูลดาวน์",
       "interval": "วิ่ง",
-      "recovery": "เดิน"
+      "recovery": "เดิน",
+      "ride": "ปั่น"
     },
     "library": {
       "title": "Workouts ในแผน",
@@ -276,6 +289,12 @@
     "subtitle": "Easy = HR 115–128 (พูดเป็นประโยคได้) · เกิน 150 หรือ HR ไม่สัมพันธ์กับความเหนื่อย → หยุดเดิน วัด ECG · ไม่ใช้ Garmin Coach",
     "weekRange": "{{from}} ถึง {{to}}",
     "pastWeeks": "สัปดาห์ที่ผ่านมา ({{n}})",
+    "ride": {
+      "needsZones": "ยังไม่มีแผนปั่น: แผนปั่นต้องใช้โซน HR สำหรับการปั่น (จากการทดสอบกับแพทย์ หรือแพทย์ยืนยันให้ใช้ค่าเดียวกับการวิ่ง) ใส่ได้ที่หน้าโปรไฟล์",
+      "openProfile": "ไปหน้าโปรไฟล์",
+      "subtitle": "ปั่น Easy = HR {{low}}–{{high}} · เกิน {{stop}} → หยุดปั่น วัด ECG · ตัวเลขต้องให้แพทย์ทบทวน",
+      "edgeNote": "Garmin Edge ไม่มีเซนเซอร์ HR ในตัว ต้องใส่สายคาดอกหรือนาฬิกาที่ส่งค่า HR ไม่อย่างนั้นการเตือน HR ตอนปั่นจะไม่ทำงาน"
+    },
     "push": {
       "loginFirst": "Login Garmin ก่อนส่ง",
       "sending": "กำลังส่ง…",
@@ -303,16 +322,19 @@
       "dob": "DOB {{date}}",
       "medications": "Medications: {{list}}",
       "zones": "Personal HR zones (talk test, not age formula): easy {{easy}} bpm · talk breaks ≈ {{talk}} · stop alert {{stop}}",
+      "rideSame": "Ride HR zones: the running values, confirmed by the doctor (easy {{easy}} bpm · stop alert {{stop}})",
+      "rideZones": "Ride HR zones: easy {{easy}} bpm · watch alert {{alert}} · stop alert {{stop}}",
       "generated": "Generated {{at}} from device data (Garmin, Apple Watch). Source data is consumer-grade; not a diagnostic record."
     },
     "findings": "Key findings",
     "dose": {
       "title": "Exercise dose · {{min}} min/week average",
-      "totals": "{{sessions}} sessions · {{total}} min total (run {{run}} · walk {{walk}} · other {{other}}) · {{km}} km",
+      "totals": "{{sessions}} sessions · {{total}} min total (run {{run}} · walk {{walk}} · ride {{ride}} · other {{other}}) · {{km}} km",
       "week": "Week",
       "sessions": "Sessions",
       "runMin": "Run min",
       "walkMin": "Walk min",
+      "rideMin": "Ride min",
       "otherMin": "Other min",
       "stepsPerDay": "Steps/day"
     },
@@ -432,7 +454,7 @@
       },
       "removeMed": "ลบยา {{name}}",
       "addMed": "เพิ่มยา",
-      "zones": "โซนหัวใจ (bpm)",
+      "zones": "โซนหัวใจสำหรับการวิ่ง (bpm)",
       "zonesHelp": "ตั้งตามคำแนะนำแพทย์ · ใช้กับแผนซ้อม การเตือนบนนาฬิกา และรายงานแพทย์",
       "easyLow": "Easy ขอบล่าง",
       "easyHigh": "Easy ขอบบน",
@@ -443,13 +465,53 @@
       "alertHelp": "นาฬิกาสั่นเมื่อเกิน",
       "stop": "หยุดทันที",
       "stopHelp": "Stop alert → เดิน วัด ECG",
+      "source": "ที่มาของค่า (ไม่บังคับสำหรับการวิ่ง)",
+      "sourceTest": "การทดสอบ",
+      "sourceDate": "วันที่ทดสอบ",
+      "sourceMed": "ยาที่กินตอนนั้น",
+      "sourceMedPlaceholder": "เช่น bisoprolol 2.5 mg หรือ ไม่มี",
+      "sourceMedShort": "ยา {{med}}",
+      "zoneTest": {
+        "talk_test": "Talk test",
+        "exercise_test": "Exercise test",
+        "doctor_set": "แพทย์กำหนด",
+        "other": "อื่น ๆ"
+      },
+      "ride": {
+        "title": "โซนหัวใจสำหรับการปั่น (bpm)",
+        "help": "การปั่นมี HR cap ของตัวเอง แอปจะสร้างแผนปั่นเมื่อมีค่าเหล่านี้เท่านั้น",
+        "mode": {
+          "none": "ยังไม่ตั้ง",
+          "same": "หมอยืนยันว่าใช้ค่าเดียวกับการวิ่ง",
+          "own": "ค่าเฉพาะการปั่น"
+        },
+        "noneHelp": "ถ้ายังไม่มีโซนการปั่น แอปจะไม่สร้างแผนปั่น",
+        "sameHelp": "คัดลอกทั้ง 4 ค่าจากการวิ่งมาใช้กับการปั่น",
+        "stopHelp": "Stop alert → หยุดปั่น วัด ECG",
+        "sourceHelp": "ที่มาของค่า (ต้องใส่การทดสอบและวันที่)"
+      },
       "err": {
         "range": "ใส่ 60–220 bpm",
         "easyHigh": "ต้องมากกว่าขอบล่าง",
         "alert": "ไม่ควรต่ำกว่าขอบบน Easy",
         "stop": "ไม่ควรต่ำกว่าค่าเตือนนาฬิกา",
-        "name": "ใส่ชื่อ"
+        "name": "ใส่ชื่อ",
+        "test": "เลือกการทดสอบ",
+        "date": "ใส่วันที่"
       }
+    },
+    "sport": {
+      "title": "กีฬา",
+      "label": "กีฬาหลัก",
+      "help": "แผนซ้อมสร้างสำหรับกีฬาเดียว: วิ่งหรือปั่น",
+      "run": "วิ่ง",
+      "ride": "ปั่น",
+      "confirmTitle": "เปลี่ยนกีฬาหลัก",
+      "confirm": "แทนที่วันที่เหลือในแผนด้วยแผนพื้นฐานของ{{sport}}ไหม วันที่ผ่านไปแล้วไม่เปลี่ยน",
+      "replace": "แทนที่วันที่เหลือ",
+      "keep": "ใช้แผนเดิมต่อ",
+      "replaced": "บันทึกแล้ว · แทนที่วันที่เหลือในแผนแล้ว",
+      "saved": "บันทึกแล้ว"
     },
     "import": {
       "title": "นำเข้าข้อมูล",
@@ -1028,6 +1090,7 @@
     "blocked": "Garmin ปฏิเสธการเชื่อมต่อ ลองใหม่ภายหลัง",
     "session_dead": "Session Garmin หมดอายุ เชื่อมต่อใหม่ในตั้งค่า",
     "no_mfa_pending": "ไม่มีการขอรหัส MFA ค้างอยู่ เข้าสู่ระบบใหม่",
-    "network": "เชื่อมต่อเครือข่ายไม่ได้"
+    "network": "เชื่อมต่อเครือข่ายไม่ได้",
+    "no_ride_zones": "แผนปั่นต้องมีโซน HR สำหรับการปั่นในโปรไฟล์ก่อน"
   }
 }

@@ -1,13 +1,13 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { ChevronRight, Send } from 'lucide-react';
-import { api, canPush, errorText, type PlanDay, type WorkoutDef, type WorkoutStep } from '../api';
+import { ChevronRight, Send, UserRound } from 'lucide-react';
+import { api, canPush, errorText, kindSport, type PlanData, type PlanDay, type Sport, type WorkoutDef, type WorkoutStep } from '../api';
 import i18n from '../i18n';
 import { fmtDate, fmtNum, fmtSeconds, fmtWeekdayDayMonth } from '../i18n/format';
 import { Empty } from './exercise/shared';
 import { SCREENING_KEY, ScreeningBanner } from './ScreeningForm';
 
-// Runs sit on the effort ramp, rest is recovery, everything else neutral; the label (`plan.kind.*`) carries the kind.
+// Runs and rides sit on the effort ramp, rest is recovery, everything else neutral; the label (`plan.kind.*`) carries the kind.
 export const KIND_COLOR: Record<PlanDay['kind'], string> = {
   rest: 'var(--data-recovery)',
   walk: 'var(--data-neutral)',
@@ -15,6 +15,9 @@ export const KIND_COLOR: Record<PlanDay['kind'], string> = {
   run: 'var(--effort-3)',
   long: 'var(--brand)',
   test: 'var(--brand)',
+  ride: 'var(--effort-3)',
+  long_ride: 'var(--brand)',
+  ride_test: 'var(--brand)',
 };
 
 function groupByWeek(days: PlanDay[]): PlanDay[][] {
@@ -85,9 +88,10 @@ export function localToday(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-function stepText(step: WorkoutStep): string {
-  if (step.type === 'repeat') return `(${step.steps.map(stepText).join(' + ')}) × ${step.iterations}`;
-  return `${i18n.t(`plan.step.${step.type}`)} ${fmtSeconds(step.seconds)}${step.hr ? ` @ ${step.hr.low}–${step.hr.high}` : ''}`;
+function stepText(step: WorkoutStep, sport: Sport): string {
+  if (step.type === 'repeat') return `(${step.steps.map((s) => stepText(s, sport)).join(' + ')}) × ${step.iterations}`;
+  const label = step.type === 'interval' && sport === 'ride' ? i18n.t('plan.step.ride') : i18n.t(`plan.step.${step.type}`);
+  return `${label} ${fmtSeconds(step.seconds)}${step.hr ? ` @ ${step.hr.low}–${step.hr.high}` : ''}`;
 }
 
 function WorkoutLibrary({ workouts }: { workouts: WorkoutDef[] }) {
@@ -112,7 +116,7 @@ function WorkoutLibrary({ workouts }: { workouts: WorkoutDef[] }) {
             {workouts.map((w) => (
               <tr key={w.key}>
                 <td className="l" style={{ fontWeight: 600 }}>{w.name}</td>
-                <td className="l" style={{ whiteSpace: 'normal' }}>{w.steps.map(stepText).join(' → ')}</td>
+                <td className="l" style={{ whiteSpace: 'normal' }}>{w.steps.map((s) => stepText(s, w.sport)).join(' → ')}</td>
               </tr>
             ))}
           </tbody>
@@ -120,6 +124,30 @@ function WorkoutLibrary({ workouts }: { workouts: WorkoutDef[] }) {
       </div>
     </div>
   );
+}
+
+/** Why there is no Ride plan yet, with the way to Profile. */
+export function RideZonesNeeded({ onOpenSettings }: { onOpenSettings: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <div className="notice notice-warn" role="status">
+      <p style={{ marginBottom: 8 }}>{t('plan.ride.needsZones')}</p>
+      <button type="button" className="btn" onClick={onOpenSettings}>
+        <UserRound size={16} aria-hidden />{t('plan.ride.openProfile')}
+      </button>
+    </div>
+  );
+}
+
+/** The plan's subtitle: the HR rules of the Sport(s) it trains. */
+function planSubtitle(data: PlanData): string {
+  const hasRun = data.days.some((d) => kindSport(d.kind) === 'run');
+  const ride = data.sport.ride_zones;
+  const hasRide = data.days.some((d) => kindSport(d.kind) === 'ride');
+  const parts = [];
+  if (hasRun || !hasRide) parts.push(i18n.t('plan.subtitle'));
+  if (hasRide && ride) parts.push(i18n.t('plan.ride.subtitle', { low: ride.easy_low, high: ride.easy_high, stop: ride.stop }));
+  return parts.join(' · ');
 }
 
 export function TrainingTab({ onOpenSettings }: { onOpenSettings: () => void }) {
@@ -132,10 +160,14 @@ export function TrainingTab({ onOpenSettings }: { onOpenSettings: () => void }) 
   if (isError) return <div className="chart-card" role="alert" style={{ color: 'var(--bad)' }}>{t('plan.loadError', { error: errorText(error) })}</div>;
   if (isLoading || !data) return <div className="chart-card" aria-busy="true">{t('plan.loading')}</div>;
   if (data.days.length === 0) {
+    const rideWaits = data.sport.primary === 'ride' && !data.sport.ride_zones;
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
         <ScreeningBanner onOpen={onOpenSettings} />
-        <div className="chart-card"><Empty>{t('plan.empty')}</Empty></div>
+        <div className="chart-card">
+          <Empty>{t('plan.empty')}</Empty>
+          {rideWaits && <RideZonesNeeded onOpenSettings={onOpenSettings} />}
+        </div>
       </div>
     );
   }
@@ -143,6 +175,7 @@ export function TrainingTab({ onOpenSettings }: { onOpenSettings: () => void }) 
   const today = localToday();
   const { upcoming, past } = splitWeeks(data.days, today);
   const runCount = data.days.filter((d) => d.workout_key).length;
+  const hasRide = data.days.some((d) => kindSport(d.kind) === 'ride');
   const loggedIn = canPush(onboarding?.garmin);
   // Off while the latest Screening forbids training.
   const screeningBlocks = screening?.decision.push_allowed === false;
@@ -155,7 +188,7 @@ export function TrainingTab({ onOpenSettings }: { onOpenSettings: () => void }) 
         <div className="chart-header">
           <div className="chart-title-group">
             <h2>{t('plan.title', { days: fmtNum(data.days.length) })}</h2>
-            <p className="chart-subtitle">{t('plan.subtitle')}</p>
+            <p className="chart-subtitle">{planSubtitle(data)}</p>
           </div>
           <button
             className="btn-primary"
@@ -171,6 +204,8 @@ export function TrainingTab({ onOpenSettings }: { onOpenSettings: () => void }) 
                 : t('plan.push.send', { n: runCount })}
           </button>
         </div>
+        {hasRide && <p className="chart-subtitle">{t('plan.ride.edgeNote')}</p>}
+        {data.sport.primary === 'ride' && !data.sport.ride_zones && <RideZonesNeeded onOpenSettings={onOpenSettings} />}
         {onboarding && !loggedIn && (
           <p className="chart-subtitle" style={{ color: 'var(--warn)' }}>{t('plan.push.keyReadOnly')}</p>
         )}

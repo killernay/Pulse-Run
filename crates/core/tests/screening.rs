@@ -50,6 +50,28 @@ fn healthy_needs_no_doctor_and_gets_the_plan() {
 }
 
 #[test]
+fn a_ride_plan_waits_for_ride_zones() {
+    use pulse_core::sport::{self, PRIMARY_SPORT_KEY, Sport};
+    let s = mem();
+    s.set_setting(PRIMARY_SPORT_KEY, &Sport::Ride).unwrap();
+    let up = screening::submit(&s, &answers(true, &[], &[]), d0(), false).unwrap();
+    assert!(up.status.decision.plan_allowed);
+    assert!(!up.plan_seeded, "no ride zones yet");
+    assert!(!has_plan(&s));
+
+    s.set_setting(
+        PROFILE_KEY,
+        &json!({ "ride_zones": { "same_as_run": true } }),
+    )
+    .unwrap();
+    assert!(screening::seed_plan_if_allowed(&s, d0()).unwrap());
+    let plan = Plan::load(&s).unwrap();
+    assert!(plan.days.iter().any(|d| d.kind.sport() == Some(Sport::Ride)));
+    assert!(plan.days.iter().all(|d| d.kind.sport() != Some(Sport::Run)));
+    assert_eq!(sport::primary_sport(&s).unwrap(), Sport::Ride);
+}
+
+#[test]
 fn af_inactive_needs_a_doctor_then_a_clearance_creates_the_plan() {
     let s = mem();
     let up = screening::submit(&s, &answers(false, &[Condition::Heart], &[]), d0(), false).unwrap();

@@ -12,8 +12,9 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use chrono::{Datelike, Days, NaiveDate, Weekday};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use store::{PlanDay, PlanKind, Store, WorkoutTemplate};
+use store::{PlanDay, PlanKind, Sport, Store, WorkoutTemplate};
 
+use crate::sport::{SportZones, garmin_sport_type};
 use crate::{Error, Result};
 
 /// Target lap-average HR range (talk test: full sentences).
@@ -114,10 +115,6 @@ fn hr_ranges(steps: &[Step], out: &mut BTreeSet<HrRange>) {
     }
 }
 
-fn running() -> Value {
-    json!({"sportTypeId": 1, "sportTypeKey": "running", "displayOrder": 1})
-}
-
 fn build_steps(steps: &[Step], order: &mut u32) -> Vec<Value> {
     let mut out = Vec::with_capacity(steps.len());
     for s in steps {
@@ -172,15 +169,28 @@ pub struct WorkoutDef {
     pub name: String,
     pub description: String,
     pub steps: Vec<Step>,
+    /// Garmin `sportType` of the upload; running unless stated.
+    #[serde(default)]
+    pub sport: Sport,
 }
 
 impl WorkoutDef {
+    /// A running workout.
     pub fn new(key: &str, name: &str, description: &str, steps: Vec<Step>) -> Self {
         Self {
             key: key.into(),
             name: name.into(),
             description: description.into(),
             steps,
+            sport: Sport::Run,
+        }
+    }
+
+    /// A cycling workout.
+    pub fn ride(key: &str, name: &str, description: &str, steps: Vec<Step>) -> Self {
+        Self {
+            sport: Sport::Ride,
+            ..Self::new(key, name, description, steps)
         }
     }
 
@@ -195,13 +205,20 @@ impl WorkoutDef {
         out
     }
 
-    /// Name of the workout in Garmin Connect.
+    /// Name of the workout in Garmin Connect. Ride workouts always carry "Ride", so they
+    /// never share a name with a run workout ([`plan_sync_diff`] matches by name).
     pub fn garmin_name(&self) -> String {
-        format!("{NAME_PREFIX} · {}", self.name)
+        match self.sport {
+            Sport::Ride if !self.name.contains("Ride") => {
+                format!("{NAME_PREFIX} · Ride {}", self.name)
+            }
+            _ => format!("{NAME_PREFIX} · {}", self.name),
+        }
     }
 
     /// Description uploaded to Garmin. The alert range is part of it, so a
-    /// stored workout whose description differs is known to be outdated.
+    /// stored workout whose description differs is known to be outdated. Ride
+    /// descriptions state their own lap cap (it comes from the ride zones).
     pub fn garmin_description(&self) -> String {
         let alerts: Vec<String> = self
             .hr_ranges()
@@ -210,6 +227,8 @@ impl WorkoutDef {
             .collect();
         if alerts.is_empty() {
             self.description.clone()
+        } else if self.sport == Sport::Ride {
+            format!("{} Watch HR alert {}.", self.description, alerts.join(", "))
         } else {
             format!(
                 "{} Watch HR alert {}; keep lap average <= {}.",
@@ -220,16 +239,17 @@ impl WorkoutDef {
         }
     }
 
-    /// The Garmin Connect workout JSON (workout-service upload body).
+    /// The Garmin Connect workout JSON (workout-service upload body); `sportType` at
+    /// workout and segment level comes from the Sport.
     pub fn payload(&self) -> Value {
         json!({
             "workoutName": self.garmin_name(),
             "description": self.garmin_description(),
-            "sportType": running(),
+            "sportType": garmin_sport_type(self.sport),
             "estimatedDurationInSecs": self.duration_secs(),
             "workoutSegments": [{
                 "segmentOrder": 1,
-                "sportType": running(),
+                "sportType": garmin_sport_type(self.sport),
                 "workoutSteps": build_steps(&self.steps, &mut 0),
             }],
         })
@@ -242,6 +262,7 @@ impl WorkoutDef {
             name: self.name.clone(),
             description: self.description.clone(),
             steps: serde_json::to_value(&self.steps)?,
+            sport: self.sport,
             garmin_workout_id: None,
             garmin_description: None,
         })
@@ -253,6 +274,7 @@ impl WorkoutDef {
             name: t.name.clone(),
             description: t.description.clone(),
             steps: serde_json::from_value(t.steps.clone())?,
+            sport: t.sport,
         })
     }
 }
@@ -411,6 +433,131 @@ pub const AF_BASE_PLAN: &[(u64, PlanKind, &str, &str, Option<&str>)] = &[
     (29, PlanKind::Long, "Long 7 กม. วิ่ง/เดิน 5/1", "HR เฉลี่ย ≤ 128 สบาย ๆ", Some("long7_5")),
 ];
 
+// ------------------------------------------------------------------ Ride base
+//
+// CLINICAL REVIEW NEEDED: the Ride durations below (Easy 30 → 55 min, Long Ride 45 → 90 min,
+// Ride Test 20 min) are starting values from issue #7. A clinician must review them before
+// release. HR targets always come from the user's own ride zones, never from these numbers.
+
+/// Minutes of every Ride day of the Ride base plan (offset, kind, minutes). Same offsets as
+/// the Run days of [`AF_BASE_PLAN`]; every other day (strength, walk, rest) is copied as is.
+/// Easy rides grow 5–10 min a week (30 → 55), Long Rides 45 → 90; no intervals.
+#[rustfmt::skip]
+pub const RIDE_BASE_PLAN: &[(u64, PlanKind, u32)] = &[
+    (4, PlanKind::Ride, 30),
+    (7, PlanKind::Ride, 30),
+    (8, PlanKind::Ride, 30),
+    (10, PlanKind::RideTest, RIDE_TEST_MIN),
+    (12, PlanKind::Ride, 40),
+    (15, PlanKind::LongRide, 45),
+    (18, PlanKind::Ride, 45),
+    (20, PlanKind::Ride, 50),
+    (22, PlanKind::LongRide, 70),
+    (25, PlanKind::Ride, 55),
+    (26, PlanKind::RideTest, RIDE_TEST_MIN),
+    (29, PlanKind::LongRide, 90),
+];
+/// Steady part of the Ride Test.
+pub const RIDE_TEST_MIN: u32 = 20;
+
+fn ride_key(kind: PlanKind, minutes: u32) -> String {
+    match kind {
+        PlanKind::LongRide => format!("long_ride{minutes}"),
+        PlanKind::RideTest => format!("ride_test{minutes}"),
+        _ => format!("ride{minutes}"),
+    }
+}
+
+/// Ride Test target: the upper half of the easy range, alert at the watch ceiling.
+pub fn ride_test_range(z: &SportZones) -> HrRange {
+    HrRange {
+        low: (z.easy_low + z.easy_high).div_ceil(2),
+        high: z.alert_high,
+    }
+}
+
+/// One Ride workout of `minutes` for `kind`, with HR targets from the ride zones `z`.
+/// Easy and Long Rides: 5′ warm-up, steady ride at the easy alert range, 5′ cool-down.
+/// Ride Test: 10′ warm-up, 20′ steady at [`ride_test_range`], 5′ cool-down.
+pub fn ride_workout(kind: PlanKind, minutes: u32, z: &SportZones) -> WorkoutDef {
+    let key = ride_key(kind, minutes);
+    let stop = format!("Over {} bpm: stop pedalling, check ECG.", z.stop);
+    match kind {
+        PlanKind::RideTest => {
+            let t = ride_test_range(z);
+            WorkoutDef::ride(
+                &key,
+                &format!("Ride Test {minutes}' @HR"),
+                &format!(
+                    "Continuous {minutes}' steady at HR {}-{}. Record average speed or power. {stop}",
+                    t.low, z.easy_high
+                ),
+                vec![
+                    Step::warmup(600),
+                    Step::interval(minutes * 60, Some(t)),
+                    Step::cooldown(300),
+                ],
+            )
+        }
+        _ => {
+            let name = if kind == PlanKind::LongRide {
+                format!("Long Ride {minutes}' @HR")
+            } else {
+                format!("Ride {minutes}' @HR")
+            };
+            WorkoutDef::ride(
+                &key,
+                &name,
+                &format!(
+                    "Steady easy ride {minutes}', no intervals. HR {}-{}; keep lap average <= {}. {stop}",
+                    z.easy_low, z.easy_high, z.easy_high
+                ),
+                vec![
+                    Step::warmup(300),
+                    Step::interval(minutes.saturating_sub(10).max(1) * 60, Some(z.easy_alert())),
+                    Step::cooldown(300),
+                ],
+            )
+        }
+    }
+}
+
+/// Every workout the Ride base plan uses, for the ride zones `z`, in plan order.
+pub fn ride_library(z: &SportZones) -> Vec<WorkoutDef> {
+    let mut out: Vec<WorkoutDef> = Vec::new();
+    for (_, kind, minutes) in RIDE_BASE_PLAN {
+        let w = ride_workout(*kind, *minutes, z);
+        if !out.iter().any(|x| x.key == w.key) {
+            out.push(w);
+        }
+    }
+    out
+}
+
+fn ride_day_text(offset: u64, kind: PlanKind, minutes: u32, z: &SportZones) -> (String, String) {
+    match kind {
+        PlanKind::RideTest => {
+            let t = ride_test_range(z);
+            (
+                format!("ทดสอบปั่น {minutes}′ คุม HR"),
+                format!("ปั่นคงที่ HR {}–{} · จดความเร็วเฉลี่ยหรือวัตต์ไว้เทียบ", t.low, z.easy_high),
+            )
+        }
+        PlanKind::LongRide => (
+            format!("Long Ride {minutes}′"),
+            format!("HR เฉลี่ย ≤ {}", z.easy_high),
+        ),
+        _ if offset == RIDE_BASE_PLAN[0].0 => (
+            format!("ปั่น Easy {minutes}′ (ปั่นครั้งแรก)"),
+            format!("HR {}–{} · ECG เช้าก่อน", z.easy_low, z.easy_high),
+        ),
+        _ => (
+            format!("ปั่น Easy {minutes}′"),
+            format!("HR เฉลี่ย ≤ {}", z.easy_high),
+        ),
+    }
+}
+
 /// One plan row as the plan view renders it.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct PlanDayView {
@@ -447,6 +594,51 @@ impl Plan {
         Self {
             workouts: library(),
             days,
+        }
+    }
+
+    /// The Ride base plan with day 0 on `start`: the [`AF_BASE_PLAN`] structure with every
+    /// Run day replaced by the Ride day of [`RIDE_BASE_PLAN`], HR targets from `zones`.
+    pub fn ride_base(start: NaiveDate, zones: &SportZones) -> Self {
+        let days = AF_BASE_PLAN
+            .iter()
+            .map(|(offset, kind, title, detail, _)| {
+                let day = (start + Days::new(*offset)).format("%Y-%m-%d").to_string();
+                match RIDE_BASE_PLAN.iter().find(|(o, _, _)| o == offset) {
+                    Some((_, ride, minutes)) => {
+                        let (title, detail) = ride_day_text(*offset, *ride, *minutes, zones);
+                        PlanDay {
+                            day,
+                            kind: *ride,
+                            title,
+                            detail,
+                            workout_key: Some(ride_key(*ride, *minutes)),
+                        }
+                    }
+                    None => PlanDay {
+                        day,
+                        kind: *kind,
+                        title: (*title).into(),
+                        detail: (*detail).into(),
+                        workout_key: None,
+                    },
+                }
+            })
+            .collect();
+        Self {
+            workouts: ride_library(zones),
+            days,
+        }
+    }
+
+    /// The base plan of `sport` with day 0 on `start`, HR targets from the `profile` JSON.
+    /// A Ride plan needs ride zones: without them it fails with [`Error::NoRideZones`].
+    pub fn base(sport: Sport, start: NaiveDate, profile: &Value) -> Result<Self> {
+        match sport {
+            Sport::Run => Ok(Self::af_base(start)),
+            Sport::Ride => crate::sport::ride_zones(profile)
+                .map(|z| Self::ride_base(start, &z))
+                .ok_or(Error::NoRideZones),
         }
     }
 
@@ -529,6 +721,50 @@ impl Plan {
             })
             .collect()
     }
+}
+
+/// Keeps every stored plan day up to and including `today` and replaces the later ones
+/// with `sport`'s base plan, starting on the first Saturday after today. Past days are never
+/// touched. Fails (changing nothing) with [`Error::NoRideZones`] for a Ride plan without
+/// ride zones.
+pub fn replace_remaining(
+    store: &Store,
+    sport: Sport,
+    profile: &Value,
+    today: NaiveDate,
+) -> Result<()> {
+    let start = Plan::af_base_start(today + Days::new(1));
+    let base = Plan::base(sport, start, profile)?;
+    let mut plan = Plan::load(store)?;
+    let today_s = today.format("%Y-%m-%d").to_string();
+    plan.days.retain(|d| d.day <= today_s);
+    plan.days.extend(base.days);
+    for w in base.workouts {
+        match plan.workouts.iter_mut().find(|x| x.key == w.key) {
+            Some(x) => *x = w,
+            None => plan.workouts.push(w),
+        }
+    }
+    plan.save(store)
+}
+
+/// Rewrites the stored Ride workouts with HR targets from the profile's current ride zones
+/// (after a profile edit). Does nothing without ride zones. Garmin ids are kept; the next
+/// push replaces workouts whose description changed.
+pub fn refresh_ride_workouts(store: &Store, profile: &Value) -> Result<()> {
+    let Some(z) = crate::sport::ride_zones(profile) else {
+        return Ok(());
+    };
+    for w in ride_library(&z) {
+        let Some(old) = store.workout_template(&w.key)? else {
+            continue;
+        };
+        let mut t = w.to_template()?;
+        t.garmin_workout_id = old.garmin_workout_id;
+        t.garmin_description = old.garmin_description;
+        store.upsert_workout_template(&t)?;
+    }
+    Ok(())
 }
 
 /// A workout as listed by Garmin Connect (`/workout-service/workouts`).

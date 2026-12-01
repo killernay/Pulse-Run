@@ -6,7 +6,7 @@ use crate::types::json_col;
 use crate::{PlanDay, Result, Store, WorkoutTemplate};
 
 const TEMPLATE_COLUMNS: &str =
-    "key, name, description, steps_json, garmin_workout_id, garmin_description";
+    "key, name, description, steps_json, garmin_workout_id, garmin_description, sport";
 
 fn template_from_row(r: &Row<'_>) -> rusqlite::Result<WorkoutTemplate> {
     Ok(WorkoutTemplate {
@@ -16,6 +16,7 @@ fn template_from_row(r: &Row<'_>) -> rusqlite::Result<WorkoutTemplate> {
         steps: json_col(r, 3)?,
         garmin_workout_id: r.get(4)?,
         garmin_description: r.get(5)?,
+        sport: r.get(6)?,
     })
 }
 
@@ -47,13 +48,14 @@ impl Store {
         self.conn
             .prepare_cached(
                 "INSERT INTO workout_template (key, name, description, steps_json,
-                     garmin_workout_id, garmin_description)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+                     garmin_workout_id, garmin_description, sport)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
                  ON CONFLICT (key) DO UPDATE SET
                      name = excluded.name, description = excluded.description,
                      steps_json = excluded.steps_json,
                      garmin_workout_id = excluded.garmin_workout_id,
-                     garmin_description = excluded.garmin_description",
+                     garmin_description = excluded.garmin_description,
+                     sport = excluded.sport",
             )?
             .execute(params![
                 t.key,
@@ -62,6 +64,7 @@ impl Store {
                 steps,
                 t.garmin_workout_id,
                 t.garmin_description,
+                t.sport,
             ])?;
         Ok(())
     }

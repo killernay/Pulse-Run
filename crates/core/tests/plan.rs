@@ -1,8 +1,9 @@
 use chrono::NaiveDate;
 use pulse_core::plan::{
     CalendarItem, GarminWorkout, Plan, Step, WorkoutDef, WorkoutRef, library, long_reps,
-    plan_sync_diff,
+    plan_sync_diff, refresh_ride_workouts, ride_library, ride_workout,
 };
+use pulse_core::sport::{self, Sport};
 use serde_json::Value;
 use store::{PlanDay, PlanKind, Store};
 
@@ -287,4 +288,168 @@ fn af_base_starts_on_the_next_saturday() {
     let plan = Plan::af_base(d("2026-12-05"));
     assert_eq!(plan.days.first().unwrap().day, "2026-12-05");
     assert_eq!(plan.days.last().unwrap().day, "2027-01-03");
+}
+
+fn ride_profile() -> Value {
+    serde_json::json!({
+        "hr_zones": { "easy": [115, 128], "stop_alert": 150 },
+        "alert_high": 133,
+        "ride_zones": {
+            "easy": [110, 122], "alert_high": 127, "stop_alert": 140,
+            "source": { "test": "exercise_test", "date": "2026-10-01", "medication": "bisoprolol 2.5 mg" }
+        }
+    })
+}
+
+#[test]
+fn payload_sport_type_follows_the_sport() {
+    let run = library().into_iter().find(|w| w.key == "rw4x9").unwrap();
+    let p = run.payload();
+    for st in [&p["sportType"], &p["workoutSegments"][0]["sportType"]] {
+        assert_eq!(st["sportTypeId"], 1);
+        assert_eq!(st["sportTypeKey"], "running");
+    }
+
+    let z = sport::ride_zones(&ride_profile()).unwrap();
+    let ride = ride_workout(PlanKind::Ride, 45, &z);
+    assert_eq!(ride.sport, Sport::Ride);
+    let p = ride.payload();
+    for st in [&p["sportType"], &p["workoutSegments"][0]["sportType"]] {
+        assert_eq!(
+            st,
+            &serde_json::json!({"sportTypeId": 2, "sportTypeKey": "cycling", "displayOrder": 2})
+        );
+    }
+    assert_eq!(p["workoutName"], "AF Base · Ride 45' @HR");
+    assert_eq!(p["estimatedDurationInSecs"], 45 * 60);
+    // Same step and HR-range format as running; the range comes from the ride zones.
+    let steady = &p["workoutSegments"][0]["workoutSteps"][1];
+    assert_eq!(steady["targetType"]["workoutTargetTypeKey"], "heart.rate.zone");
+    assert_eq!((steady["targetValueOne"].as_f64(), steady["targetValueTwo"].as_f64()), (Some(110.0), Some(127.0)));
+
+    // A ride workout whose name lacks "Ride" still gets it on Garmin.
+    let bare = WorkoutDef::ride("x", "Easy 30'", "", vec![Step::warmup(60)]);
+    assert_eq!(bare.garmin_name(), "AF Base · Ride Easy 30'");
+    // Ride names never equal a run workout name.
+    let run_names: Vec<String> = library().iter().map(WorkoutDef::garmin_name).collect();
+    for w in ride_library(&z) {
+        assert!(w.garmin_name().contains("Ride"), "{}", w.garmin_name());
+        assert!(!run_names.contains(&w.garmin_name()));
+    }
+}
+
+#[test]
+fn ride_base_plan_uses_ride_zones_and_the_af_base_structure() {
+    let start = plan_start();
+    let ride = Plan::base(Sport::Ride, start, &ride_profile()).unwrap();
+    let run = Plan::af_base(start);
+    assert_eq!(ride.days.len(), run.days.len());
+    for (r, a) in ride.days.iter().zip(&run.days) {
+        assert_eq!(r.day, a.day);
+        match a.kind.sport() {
+            Some(_) => {
+                assert_eq!(r.kind.sport(), Some(Sport::Ride), "{}", r.day);
+                let w = ride.workout(r.workout_key.as_deref().unwrap()).unwrap();
+                assert_eq!(w.sport, Sport::Ride);
+            }
+            // Strength, walk and rest days stay where they are.
+            None => assert_eq!((r.kind, &r.title, &r.workout_key), (a.kind, &a.title, &None)),
+        }
+    }
+    let minutes = |kind: PlanKind| -> Vec<i64> {
+        ride.day_views()
+            .iter()
+            .filter(|d| d.kind == kind)
+            .map(|d| d.est_min.unwrap())
+            .collect()
+    };
+    assert_eq!(minutes(PlanKind::Ride), [30, 30, 30, 40, 45, 50, 55]);
+    assert_eq!(minutes(PlanKind::LongRide), [45, 70, 90]);
+    assert_eq!(minutes(PlanKind::RideTest), [35, 35]); // 10' warm-up + 20' steady + 5'
+    // No intervals: one steady HR step per workout, inside the ride zones.
+    for w in &ride.workouts {
+        let ranges: Vec<_> = w.hr_ranges().into_iter().collect();
+        assert_eq!(ranges.len(), 1, "{}", w.key);
+        assert!(ranges[0].low >= 110 && ranges[0].high == 127, "{}", w.key);
+        assert!(!w.steps.iter().any(|s| matches!(s, Step::Repeat { .. })));
+    }
+}
+
+#[test]
+fn no_ride_plan_without_ride_zones() {
+    let no_zones = serde_json::json!({ "hr_zones": { "easy": [115, 128] } });
+    assert!(matches!(
+        Plan::base(Sport::Ride, plan_start(), &no_zones),
+        Err(pulse_core::Error::NoRideZones)
+    ));
+    // Values without the test and date that set them are not ride zones.
+    let unsourced = serde_json::json!({ "ride_zones": { "easy": [110, 122], "alert_high": 127, "stop_alert": 140 } });
+    assert!(sport::ride_zones(&unsourced).is_none());
+    // The doctor's confirmation copies the running values.
+    let confirmed = serde_json::json!({
+        "hr_zones": { "easy": [112, 126], "stop_alert": 145 }, "alert_high": 131,
+        "ride_zones": { "same_as_run": true }
+    });
+    let z = sport::ride_zones(&confirmed).unwrap();
+    assert_eq!((z.easy_low, z.easy_high, z.alert_high, z.stop), (112, 126, 131, 145));
+    assert!(Plan::base(Sport::Ride, plan_start(), &confirmed).is_ok());
+}
+
+#[test]
+fn replacing_the_plan_keeps_past_days() {
+    let s = Store::open_in_memory().unwrap();
+    s.set_setting(pulse_core::doctor::PROFILE_KEY, &ride_profile())
+        .unwrap();
+    let run = Plan::af_base(plan_start());
+    run.save(&s).unwrap();
+    let today = NaiveDate::from_ymd_opt(2026, 11, 25).unwrap(); // a Wednesday, day 11
+
+    let changed = sport::set_primary(&s, Sport::Ride, true, today).unwrap();
+    assert!(changed.plan_replaced);
+    assert_eq!(changed.status.primary, Sport::Ride);
+    assert_eq!(sport::primary_sport(&s).unwrap(), Sport::Ride);
+
+    let after = Plan::load(&s).unwrap();
+    let past: Vec<&PlanDay> = after.days.iter().filter(|d| d.day.as_str() <= "2026-11-25").collect();
+    let before: Vec<&PlanDay> = run.days.iter().filter(|d| d.day.as_str() <= "2026-11-25").collect();
+    assert_eq!(past, before, "past days and today are untouched");
+    let future: Vec<&PlanDay> = after.days.iter().filter(|d| d.day.as_str() > "2026-11-25").collect();
+    assert_eq!(future.first().unwrap().day, "2026-11-28", "the Ride plan starts on Saturday");
+    assert!(future.iter().all(|d| d.kind.sport() != Some(Sport::Run)));
+    assert!(future.iter().any(|d| d.kind == PlanKind::LongRide));
+    // Run workouts of past days stay in the library.
+    assert!(after.workout("rw3x7").is_some());
+}
+
+#[test]
+fn switching_to_ride_without_zones_changes_nothing() {
+    let s = Store::open_in_memory().unwrap();
+    let run = Plan::af_base(plan_start());
+    run.save(&s).unwrap();
+    let today = NaiveDate::from_ymd_opt(2026, 11, 25).unwrap();
+    assert!(matches!(
+        sport::set_primary(&s, Sport::Ride, true, today),
+        Err(pulse_core::Error::NoRideZones)
+    ));
+    assert_eq!(sport::primary_sport(&s).unwrap(), Sport::Run);
+    assert_eq!(Plan::load(&s).unwrap().days, run.days);
+    // Without replacing, the primary Sport changes and the plan stays.
+    let changed = sport::set_primary(&s, Sport::Ride, false, today).unwrap();
+    assert!(!changed.plan_replaced);
+    assert_eq!(Plan::load(&s).unwrap().days, run.days);
+}
+
+#[test]
+fn ride_workouts_follow_new_ride_zones() {
+    let s = Store::open_in_memory().unwrap();
+    let mut profile = ride_profile();
+    let z = sport::ride_zones(&profile).unwrap();
+    Plan::ride_base(plan_start(), &z).save(&s).unwrap();
+    s.set_garmin_workout("ride45", Some(77), Some("old")).unwrap();
+    profile["ride_zones"]["easy"] = serde_json::json!([108, 120]);
+    refresh_ride_workouts(&s, &profile).unwrap();
+    let t = s.workout_template("ride45").unwrap().unwrap();
+    assert_eq!(t.garmin_workout_id, Some(77));
+    let w = WorkoutDef::from_template(&t).unwrap();
+    assert_eq!(w.hr_ranges().into_iter().next().unwrap().low, 108);
 }

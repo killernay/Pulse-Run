@@ -22,14 +22,15 @@ The behavioural spec is our own Python implementation: `training_plan.py`, `exer
 
 ### `plan`
 
-- **Workout model:** `WorkoutDef { key, name, description, steps }`. Each `Step` is one of:
+- **Workout model:** `WorkoutDef { key, name, description, steps, sport }` (`sport`: `run` or `ride`, default `run`; stored in `workout_template.sport`). Each `Step` is one of:
   - `warmup`, `cooldown`, `interval` or `recovery`, each with `{seconds, hr?: {low, high}}`
   - `repeat { iterations, steps }`
 
   The steps are serialized to `workout_template.steps_json` in that tagged form.
 - **Built-in data:** `library()` returns the AF Base workouts. `Plan::af_base(start)` returns those workouts plus the `AF_BASE_PLAN` days, day 0 on `start`; a new install starts on `Plan::af_base_start(today)` (the next Saturday, so long runs fall on Sundays).
 - **Constants:** `EASY_HR` (115–128) is the lap-average target. `ALERT_HIGH` (133) is the ceiling for the watch alert. `long_reps(km, run_min)` gives the number of long-run repeats.
-- **`WorkoutDef::payload()`** builds the Garmin Connect workout JSON. It has the same structure as the Python `workout_payload`. The description ends with `Watch HR alert …; keep lap average <= 128.` when any step has an HR target.
+- **`WorkoutDef::payload()`** builds the Garmin Connect workout JSON. It has the same structure as the Python `workout_payload`; `sportType` (workout and segment) comes from the Sport: running `{1, "running", 1}`, cycling `{2, "cycling", 2}` (accepted by Garmin, issue #13). The description of a run workout ends with `Watch HR alert …; keep lap average <= 128.` when any step has an HR target; a ride workout states its own lap cap and ends with `Watch HR alert …`. Ride workout names always contain "Ride" (`AF Base · Ride 45' @HR`), so `plan_sync_diff`'s name matching never pairs them with run workouts.
+- **Ride base plan:** `Plan::ride_base(start, &zones)` keeps every strength, walk and rest day of `AF_BASE_PLAN` and turns each Run day into the Ride day of `RIDE_BASE_PLAN` (`ride` 30 → 55 min, `long_ride` 45 → 90 min, `ride_test` 20 min steady; no intervals), HR targets from the ride zones. **These durations need a clinician's review before release.** `Plan::base(sport, start, &profile)` picks the Sport's plan and fails with `Error::NoRideZones` without ride zones. `replace_remaining` keeps days up to today and replaces later ones with a Sport's base plan; `refresh_ride_workouts` rewrites stored Ride workouts after the ride zones change.
 - **`Plan::load` / `Plan::save`:** read and write templates and the plan. `save` keeps any stored `garmin_workout_id`. `Plan::months()` lists the calendar months to fetch.
 - **`plan_sync_diff(&[GarminWorkout], &[CalendarItem], &Plan) -> SyncActions`:** both input types deserialize directly from Garmin JSON. The result fields are:
   - `reuse`: a workout with the same name whose description still matches.
@@ -41,16 +42,22 @@ The behavioural spec is our own Python implementation: `training_plan.py`, `exer
 
   Run the actions in this order: replace and upload, then unschedule, then schedule.
 
+### `sport`
+
+- `Sport` (`run`, `ride`) and `PlanKind::sport()` (`run`/`long`/`test` → Run, `ride`/`long_ride`/`ride_test` → Ride).
+- `run_zones(&profile)` reads today's running fields (`hr_zones.easy`, `alert_high`, `hr_zones.stop_alert`) with the AF Base defaults. `ride_zones(&profile)` reads `ride_zones`: the four values plus `source {test, date, medication}` (test and date required), or `same_as_run: true` (the doctor confirmed the running values apply; `copy_run_zones_if_confirmed` copies them on save). `None` means no Ride plan.
+- The primary Sport is setting `primary_sport` (unset = run). `set_primary(&store, sport, replace_plan, today)` saves it and, when asked, replaces the plan days after today; a Ride replacement without ride zones changes nothing.
+
 ### `exercise`
 
 `dashboard(&store, today, days) -> ExerciseDashboard` uses the JSON field names of `/api/exercise-dashboard`. The payload contains:
 
 - `today`: readiness and its level, recovery, body battery, resting HR (Garmin first, falling back over the last 2 days), HRV, latest ECG, last sleep with its score, and the planned workout.
-- `daily`, `weekly` (WHO moderate and vigorous minutes, plus `who_min = moderate + 2 × vigorous`), `workouts` (laps, zones, `run_summary` with time-weighted form), `efficiency`, `plan` (adherence), `form_trend` (120 days), `form_zones` (Garmin bands), `who_targets` and `easy_hr`.
+- `daily`, `weekly` (WHO moderate and vigorous minutes, plus `who_min = moderate + 2 × vigorous`), `workouts` (laps, zones, `run_summary` with time-weighted form, `ride_summary` for Garmin rides, and `hr_cap`, the cap the laps were checked against), `efficiency`, `plan` (adherence: Run days need a run, Ride days a ride), `form_trend` (120 days), `form_zones` (Garmin bands), `who_targets`, `easy_hr` and `ride_hr`.
 
 Rules:
 
-- **Laps:** a lap's intensity sets its kind first. A free-run lap counts as `run` when cadence is at least 140, otherwise as `walk`.
+- **Laps:** a lap's intensity sets its kind first. A free-run lap counts as `run` when cadence is at least 140, otherwise as `walk`. Laps of a cycling activity are `ride` (warm-up, cool-down and rest laps aside) and are checked against the ride HR cap (`easy_high` of the ride zones). Apple Health rides get no lap check.
 - **Duplicates:** an Apple session that starts within 10 minutes of a Garmin session is dropped.
 - **Sleep:** when Apple and Garmin both recorded a night, Apple's duration wins. The score comes from Garmin.
 
@@ -68,6 +75,7 @@ Rules:
 - vitals compared with the previous 90 days
 - findings, including from labs: anaemia, the Mentzer index and dabigatran bleeding
 - training adjustments, questions for the doctor, and `labs_to_discuss` with the last result
+- ride minutes (`ride_min` per week and in total, Apple Health rides included); the "Max HR above the stop alert" findings compare each session with its own Sport's stop alert (rides with the ride zones)
 
 The patient comes from setting `profile` (JSON):
 

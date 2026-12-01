@@ -164,6 +164,17 @@ fn activity_kinds() {
         ("hiit", ActivityKind::Cardio),
         ("boating_v2", ActivityKind::Other),
         ("breathwork", ActivityKind::Other),
+        // Garmin cycling types (issue #5): BMX and MTB are rides; motor sports and
+        // multisport transitions are not.
+        ("bmx", ActivityKind::Cycling),
+        ("enduro_mtb", ActivityKind::Cycling),
+        ("e_enduro_mtb", ActivityKind::Cycling),
+        ("mountain_biking", ActivityKind::Cycling),
+        ("gravel_cycling", ActivityKind::Cycling),
+        ("motorcycling", ActivityKind::Other),
+        ("motorcycling_v2", ActivityKind::Other),
+        ("swimToBikeTransition_v2", ActivityKind::Other),
+        ("bikeToRunTransition_v2", ActivityKind::Other),
     ] {
         assert_eq!(map::activity_kind(key), kind, "{key}");
     }
@@ -192,6 +203,37 @@ fn laps_include_running_dynamics() {
     assert_eq!((b.stride_cm, b.gct_ms, b.balance_left), (None, None, None));
     assert_eq!(b.power_w, Some(160.0));
     assert!(map::laps(&Value::Null).is_empty());
+}
+
+#[test]
+fn cycling_activity_and_laps_map() {
+    let a = map::activity(&fixture("activities_ride.json")[0]).unwrap();
+    assert_eq!(a.id, "garmin:21000000004");
+    assert_eq!(a.kind, ActivityKind::Cycling);
+    assert_eq!(a.sport_raw, "road_biking");
+    assert_eq!((a.avg_hr, a.max_hr), (Some(121.0), Some(134.0)));
+    assert_eq!((a.duration_s, a.distance_m), (Some(2700.0), Some(16500.0)));
+    assert_eq!(a.avg_cadence, None, "cycling cadence is not a running cadence");
+
+    let laps = map::laps(&fixture("splits_ride.json"));
+    assert_eq!(laps.len(), 4);
+    let intensities: Vec<_> = laps.iter().map(|l| l.intensity.as_deref()).collect();
+    assert_eq!(
+        intensities,
+        [
+            Some("WARMUP"),
+            Some("INTERVAL"),
+            Some("INTERVAL"),
+            Some("COOLDOWN")
+        ]
+    );
+    assert_eq!((laps[2].avg_hr, laps[2].max_hr), (Some(126.0), Some(134.0)));
+    assert_eq!(laps[2].power_w, Some(132.0));
+    assert_eq!(laps[2].cadence, None);
+
+    let zones = map::hr_zones(&fixture("hr_zones_ride.json"));
+    assert_eq!(zones.len(), 5);
+    assert_eq!(zones[1].seconds, Some(1800.0));
 }
 
 #[test]

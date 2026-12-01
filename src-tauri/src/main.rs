@@ -87,6 +87,8 @@ fn main() {
             commands::screening_status,
             commands::screening_submit,
             commands::screening_record_clearance,
+            commands::sport_get,
+            commands::sport_set,
         ])
         .build(tauri::generate_context!())
         .expect("failed to build Pulse Run")

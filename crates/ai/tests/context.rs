@@ -220,8 +220,10 @@ fn context_carries_the_computed_summaries() {
             .iter()
             .any(|f| f.metric == "cadence_spm" && f.band == Some("green"))
     );
-    assert_eq!((ctx.hr_zones.easy_high, ctx.hr_zones.stop), (128, 150));
-    assert!(!ctx.hr_zones.allow_intensity);
+    assert_eq!(ctx.primary_sport, pulse_core::sport::Sport::Run);
+    let z = ctx.hr_zones.unwrap();
+    assert_eq!((z.easy_high, z.stop), (128, 150));
+    assert!(!z.allow_intensity);
     assert_eq!(
         ctx.plan_next_7_days.first().map(|d| d.date.as_str()),
         Some("2026-11-27")
@@ -261,6 +263,38 @@ fn conditions_are_generic_flags_only_when_shared() {
     assert!(c.af && c.beta_blocker && !c.anticoagulant);
     // "AF" only as a word, not inside other words.
     assert!(!conditions(&json!({ "conditions": ["Leaf allergy"] })).af);
+}
+
+#[test]
+fn context_carries_the_primary_sport_and_its_zones() {
+    use pulse_core::sport::{PRIMARY_SPORT_KEY, Sport};
+    let s = seeded();
+    s.set_setting(PRIMARY_SPORT_KEY, &Sport::Ride).unwrap();
+    // No ride zones yet: the model gets none (and no running zones in their place).
+    let ctx = build(&s, today(), false).unwrap();
+    assert_eq!(ctx.primary_sport, Sport::Ride);
+    assert!(ctx.hr_zones.is_none());
+    let v = serde_json::to_value(&ctx).unwrap();
+    assert_eq!(v["primary_sport"], "ride");
+    assert!(v.get("limits").is_none(), "validation limits stay local");
+
+    s.set_setting(
+        PROFILE_KEY,
+        &json!({
+            "hr_zones": { "easy": [115, 128], "stop_alert": 150 },
+            "ride_zones": { "easy": [110, 122], "alert_high": 127, "stop_alert": 140,
+                            "source": { "test": "talk_test", "date": "2026-10-01", "medication": "Concor" } }
+        }),
+    )
+    .unwrap();
+    let ctx = build(&s, today(), false).unwrap();
+    let z = ctx.hr_zones.unwrap();
+    assert_eq!(
+        (z.sport, z.easy_low, z.easy_high, z.alert_high, z.stop),
+        (Sport::Ride, 110, 122, 127, 140)
+    );
+    let text = serde_json::to_string(&ctx).unwrap();
+    assert!(!text.contains("Concor"), "zone sources stay local");
 }
 
 /// AF Base day 0 (a Saturday) for these fixtures.

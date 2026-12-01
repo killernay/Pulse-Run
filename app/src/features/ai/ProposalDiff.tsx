@@ -1,13 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, Send, X } from 'lucide-react';
-import { api, canPush, errorText, type AiDayDiff, type AiProposalOutcome, type PlanKind } from '../../api';
+import { api, canPush, errorText, PLAN_KINDS, type AiDayDiff, type AiProposalOutcome, type PlanKind } from '../../api';
 import { useTranslation } from 'react-i18next';
 import { aiErrors, fmtMeta } from './format';
 import i18n from '../../i18n';
 import { fmtWeekdayDayMonth } from '../../i18n/format';
 
-const KINDS: readonly PlanKind[] = ['rest', 'walk', 'strength', 'run', 'long', 'test'];
-const isPlanKind = (k: string): k is PlanKind => (KINDS as readonly string[]).includes(k);
+const isPlanKind = (k: string): k is PlanKind => (PLAN_KINDS as readonly string[]).includes(k);
 
 function kindLabel(kind: string): string {
   return isPlanKind(kind) ? i18n.t(`plan.kind.${kind}`) : kind;

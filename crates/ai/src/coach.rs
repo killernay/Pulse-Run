@@ -249,7 +249,7 @@ pub async fn ask(
 }
 
 /// Asks the model for a plan change and validates it against `plan` and the context's
-/// code-owned limits (`ctx.hr_zones`). Nothing is saved here.
+/// code-owned limits (`ctx.limits`). Nothing is saved here.
 pub async fn propose(
     client: &AiClient,
     model: &str,
@@ -295,7 +295,7 @@ pub async fn propose(
         })
         .await?;
     let v: Value = serde_json::from_str(unfenced(&out.text)).map_err(|_| bad_output(&out))?;
-    let (proposal, violations) = proposal::validate(&v, plan, today, &ctx.hr_zones, lang);
+    let (proposal, violations) = proposal::validate(&v, plan, today, &ctx.limits, lang);
     Ok(ProposalOutcome {
         valid: violations.is_empty(),
         proposal,

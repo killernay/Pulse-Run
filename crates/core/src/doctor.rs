@@ -66,6 +66,12 @@ pub struct Profile {
     pub medications: Option<Vec<Medication>>,
     #[serde(default)]
     pub hr_zones: Option<HrZones>,
+    /// Watch alert ceiling for running steps.
+    #[serde(default)]
+    pub alert_high: Option<Value>,
+    /// Ride zones and where they came from (see [`crate::sport::ride_zones`]), kept as given.
+    #[serde(default)]
+    pub ride_zones: Option<Value>,
 }
 
 impl Profile {
@@ -116,7 +122,7 @@ pub struct Session {
     pub date: String,
     pub time: String,
     pub logged_as: String,
-    /// `run`, `walk`, or the activity kind for anything else.
+    /// `run`, `walk`, `ride`, or the activity kind for anything else.
     pub kind: String,
     pub source: String,
     pub minutes: i64,
@@ -151,6 +157,7 @@ fn sessions(store: &Store, start: NaiveDate, end: NaiveDate) -> Result<Vec<Sessi
         let kind = match logged_as {
             "running" if r.avg_cadence.is_none_or(|c| c >= RUN_CADENCE_SPM) => "run",
             "running" | "walking" | "hiking" => "walk",
+            "cycling" => "ride",
             other => other,
         };
         kept.push(Session {
@@ -201,6 +208,8 @@ pub struct Week {
     pub sessions: usize,
     pub run_min: i64,
     pub walk_min: i64,
+    /// Rides, Garmin and Apple Health alike.
+    pub ride_min: i64,
     pub other_min: i64,
     pub km: f64,
     pub avg_hr: Option<i64>,
@@ -243,7 +252,8 @@ fn weeks(
             sessions: ss.len(),
             run_min: minutes(&|k| k == "run"),
             walk_min: minutes(&|k| k == "walk"),
-            other_min: minutes(&|k| k != "run" && k != "walk"),
+            ride_min: minutes(&|k| k == "ride"),
+            other_min: minutes(&|k| k != "run" && k != "walk" && k != "ride"),
             km: round(ss.iter().map(|s| s.km.unwrap_or(0.0)).sum(), 1),
             avg_hr: (!hr_minutes.is_empty())
                 .then(|| round_int(hr_minutes.iter().map(|(h, m)| h * m).sum::<f64>() / hr_total)),
@@ -419,6 +429,7 @@ pub struct Patient {
     pub conditions: Option<Value>,
     pub medications: Option<Vec<Medication>>,
     pub hr_zones: Option<HrZones>,
+    pub ride_zones: Option<Value>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -427,6 +438,7 @@ pub struct Totals {
     pub total_min: i64,
     pub run_min: i64,
     pub walk_min: i64,
+    pub ride_min: i64,
     pub other_min: i64,
     pub weekly_avg_min: i64,
     pub km: f64,
@@ -573,10 +585,26 @@ pub fn report(store: &Store, end: NaiveDate, days: u32) -> Result<DoctorReport> 
         .filter(|s| s.kind == "walk")
         .map(|s| s.minutes)
         .sum();
+    let ride_min: i64 = sessions
+        .iter()
+        .filter(|s| s.kind == "ride")
+        .map(|s| s.minutes)
+        .sum();
     let weekly_avg = round_int(total_min as f64 / f64::from(days) * 7.0);
+    // Each session is checked against its own Sport's stop alert: rides against the ride
+    // zones (the running value while the profile has none), everything else against running.
+    let ride_stop = crate::sport::ride_zones(&crate::sport::profile_json(store)?)
+        .map(|z| f64::from(z.stop));
+    let ride_cap = ride_stop.unwrap_or(stop_alert);
+    let ride_cap_s = ride_stop.map_or_else(|| stop_alert_s.clone(), fmt_g);
+    let over = |s: &Session, cap: f64| truthy(s.max_hr).is_some_and(|m| m > cap);
     let hr_flags: Vec<&Session> = sessions
         .iter()
-        .filter(|s| truthy(s.max_hr).is_some_and(|m| m > stop_alert))
+        .filter(|s| s.kind != "ride" && over(s, stop_alert))
+        .collect();
+    let ride_flags: Vec<&Session> = sessions
+        .iter()
+        .filter(|s| s.kind == "ride" && over(s, ride_cap))
         .collect();
     let mislabelled: Vec<&Session> = sessions
         .iter()
@@ -595,7 +623,12 @@ pub fn report(store: &Store, end: NaiveDate, days: u32) -> Result<DoctorReport> 
         },
         format!(
             "Recorded exercise ≈ {weekly_avg} min/week (WHO target 150–300 min/week moderate). \
-             Run {run_min} min, walk {walk_min} min over {days} days."
+             Run {run_min} min, walk {walk_min} min{} over {days} days.",
+            if ride_min > 0 {
+                format!(", ride {ride_min} min")
+            } else {
+                String::new()
+            }
         ),
     )];
     if !mislabelled.is_empty() {
@@ -613,8 +646,8 @@ pub fn report(store: &Store, end: NaiveDate, days: u32) -> Result<DoctorReport> 
             ),
         ));
     }
-    if !hr_flags.is_empty() {
-        let list: Vec<String> = hr_flags
+    let flag_list = |flags: &[&Session]| -> String {
+        flags
             .iter()
             .map(|s| {
                 format!(
@@ -624,13 +657,26 @@ pub fn report(store: &Store, end: NaiveDate, days: u32) -> Result<DoctorReport> 
                     round_int(s.avg_hr.unwrap_or(0.0))
                 )
             })
-            .collect();
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    if !hr_flags.is_empty() {
         findings.push(finding(
             "action",
             format!(
                 "Max HR above {stop_alert_s} bpm during low-intensity sessions on β-blocker: {}. \
                  Possible AF with rapid ventricular response vs. optical artefact.",
-                list.join(", ")
+                flag_list(&hr_flags)
+            ),
+        ));
+    }
+    if !ride_flags.is_empty() {
+        findings.push(finding(
+            "action",
+            format!(
+                "Max HR above the ride stop alert {ride_cap_s} bpm during rides: {}. \
+                 Possible AF with rapid ventricular response vs. optical artefact.",
+                flag_list(&ride_flags)
             ),
         ));
     }
@@ -720,13 +766,15 @@ pub fn report(store: &Store, end: NaiveDate, days: u32) -> Result<DoctorReport> 
             conditions: profile.conditions.clone(),
             medications: profile.medications.clone(),
             hr_zones: profile.hr_zones.clone(),
+            ride_zones: profile.ride_zones.clone(),
         },
         totals: Totals {
             sessions: sessions.len(),
             total_min,
             run_min,
             walk_min,
-            other_min: total_min - run_min - walk_min,
+            ride_min,
+            other_min: total_min - run_min - walk_min - ride_min,
             weekly_avg_min: weekly_avg,
             km: round(sessions.iter().map(|s| s.km.unwrap_or(0.0)).sum(), 1),
         },

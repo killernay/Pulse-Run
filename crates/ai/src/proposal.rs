@@ -3,19 +3,22 @@
 //! The model can only propose `{date, from_kind, to_kind, workout_key, reason}` changes.
 //! [`validate`] rejects anything else: extra fields (HR caps, zones, step targets), past or
 //! far-away dates, days not in the plan, stale `from_kind`, unknown workout keys, a workout
-//! that does not fit the kind, and intense workouts the profile has not cleared. Workouts
-//! come only from the existing library, so every HR target and duration stays code-owned.
-//! [`apply`] validates again and saves through [`Plan::save`]; it never pushes to Garmin.
+//! that does not fit the kind, a day switched between Run and Ride, a Ride without ride
+//! zones, and intense workouts the profile has not cleared. HR checks use the zones of the
+//! day's own Sport. Workouts come only from the existing library, so every HR target and
+//! duration stays code-owned. [`apply`] validates again and saves through [`Plan::save`];
+//! it never pushes to Garmin.
 
 use std::collections::HashSet;
 use std::sync::LazyLock;
 
 use chrono::{Days, NaiveDate};
-use pulse_core::plan::{Plan, STRENGTH_A};
+use pulse_core::plan::{Plan, STRENGTH_A, WorkoutDef};
+use pulse_core::sport::{Sport, SportZones};
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use store::{PlanKind, Store};
+use store::{PlanDay, PlanKind, Store};
 
 use crate::context::{SafetyLimits, is_intense};
 use crate::{Error, Lang, Result};
@@ -110,7 +113,7 @@ pub fn schema() -> Value {
                         "to_kind": { "type": "string", "enum": kinds },
                         "workout_key": {
                             "anyOf": [{ "type": "string" }, { "type": "null" }],
-                            "description": "A key from workout_library for run/long/test; null for rest/walk/strength"
+                            "description": "A key from workout_library whose sport matches the day: run/long/test (sport run) or ride/long_ride/ride_test (sport ride); null for rest/walk/strength"
                         },
                         "reason": { "type": "string", "description": "One short sentence in the reply language" }
                     }
@@ -146,19 +149,38 @@ fn unknown_field(key: &str, date: Option<&str>, lang: Lang) -> Violation {
     }
 }
 
-/// Which plan kind a library workout belongs to, from its key.
-fn kind_of_workout(key: &str) -> PlanKind {
-    if key.starts_with("long") {
-        PlanKind::Long
-    } else if key.starts_with("test") {
-        PlanKind::Test
-    } else {
-        PlanKind::Run
+/// Which plan kind a library workout belongs to, from its Sport and key.
+fn kind_of_workout(w: &WorkoutDef) -> PlanKind {
+    match w.sport {
+        Sport::Run if w.key.starts_with("long") => PlanKind::Long,
+        Sport::Run if w.key.starts_with("test") => PlanKind::Test,
+        Sport::Run => PlanKind::Run,
+        Sport::Ride if w.key.starts_with("long_ride") => PlanKind::LongRide,
+        Sport::Ride if w.key.starts_with("ride_test") => PlanKind::RideTest,
+        Sport::Ride => PlanKind::Ride,
     }
 }
 
 fn needs_workout(k: PlanKind) -> bool {
-    matches!(k, PlanKind::Run | PlanKind::Long | PlanKind::Test)
+    k.sport().is_some()
+}
+
+/// The Sport a day trains: its own, else that of the plan's next training day from `day`
+/// on, else the primary Sport.
+fn day_sport(plan: &Plan, day: &PlanDay, primary: Sport) -> Sport {
+    day.kind.sport().unwrap_or_else(|| {
+        plan.days
+            .iter()
+            .filter(|d| d.day >= day.day)
+            .find_map(|d| d.kind.sport())
+            .unwrap_or(primary)
+    })
+}
+
+/// Zones the HR checks of a day use: its Sport's, or running while ride zones are missing
+/// (a Ride is rejected separately then).
+fn day_zones(limits: &SafetyLimits, sport: Sport) -> SportZones {
+    limits.zones(sport).unwrap_or(limits.run)
 }
 
 /// A reason that talks about heart rate.
@@ -385,6 +407,32 @@ fn check_change(
         ));
         return;
     };
+    let sport = day_sport(plan, day, limits.primary_sport);
+    if let Some(to_sport) = to.sport()
+        && to_sport != sport
+    {
+        out.push(violation(
+            "sport_switch",
+            d,
+            tr!(
+                lang,
+                format!("{} เปลี่ยนระหว่างวันวิ่งกับวันปั่นไม่ได้", c.date),
+                format!("{} can't switch between a Run and a Ride", c.date),
+            ),
+        ));
+    }
+    if to.sport() == Some(Sport::Ride) && limits.ride.is_none() {
+        out.push(violation(
+            "no_ride_zones",
+            d,
+            tr!(
+                lang,
+                "ยังไม่มีโซน HR สำหรับการปั่นในโปรไฟล์ จึงวางวันปั่นไม่ได้",
+                "There are no ride HR zones in the profile yet, so no Ride can be planned",
+            ),
+        ));
+    }
+    let cap = day_zones(limits, to.sport().unwrap_or(sport)).easy_high;
     match (&c.workout_key, needs_workout(to)) {
         (None, true) => out.push(violation(
             "missing_workout",
@@ -415,7 +463,7 @@ fn check_change(
                 ),
             )),
             Some(w) => {
-                if kind_of_workout(key) != to {
+                if kind_of_workout(w) != to {
                     out.push(violation(
                         "kind_mismatch",
                         d,
@@ -426,7 +474,7 @@ fn check_change(
                         ),
                     ));
                 }
-                if !limits.allow_intensity && is_intense(w) {
+                if !limits.allow_intensity && is_intense(w, limits) {
                     out.push(violation(
                         "intensity_not_allowed",
                         d,
@@ -444,17 +492,14 @@ fn check_change(
         },
         (None, false) => {}
     }
-    if reason_raises_hr(&c.reason, limits.easy_high) {
+    if reason_raises_hr(&c.reason, cap) {
         out.push(violation(
             "hr_change",
             d,
             tr!(
                 lang,
-                format!("เหตุผลอ้างค่า HR เกินเพดาน {} bpm", limits.easy_high),
-                format!(
-                    "The reason cites an HR above the {} bpm cap",
-                    limits.easy_high
-                ),
+                format!("เหตุผลอ้างค่า HR เกินเพดาน {cap} bpm"),
+                format!("The reason cites an HR above the {cap} bpm cap"),
             ),
         ));
     }
@@ -497,20 +542,28 @@ pub fn apply(store: &Store, v: &Value, today: NaiveDate) -> Result<Vec<DayDiff>>
     let mut diff = Vec::new();
     for c in &proposal.changes {
         let to = PlanKind::parse(&c.to_kind).ok_or_else(|| Error::Invalid(c.to_kind.clone()))?;
+        let sport = plan
+            .days
+            .iter()
+            .find(|d| d.day == c.date)
+            .map_or(limits.primary_sport, |d| {
+                day_sport(&plan, d, limits.primary_sport)
+            });
+        let zones = day_zones(&limits, to.sport().unwrap_or(sport));
         let (title, detail) = match c.workout_key.as_deref().and_then(|k| plan.workout(k)) {
             Some(w) => (
                 w.name.clone(),
                 tr!(
                     lang,
-                    format!("HR เฉลี่ย ≤ {}", limits.easy_high),
-                    format!("avg HR ≤ {}", limits.easy_high),
+                    format!("HR เฉลี่ย ≤ {}", zones.easy_high),
+                    format!("avg HR ≤ {}", zones.easy_high),
                 ),
             ),
             None => match to {
                 PlanKind::Rest => (tr!(lang, "พัก", "Rest"), String::new()),
                 PlanKind::Walk => (
                     tr!(lang, "เดินเบา ๆ", "Easy walk"),
-                    format!("HR < {}", limits.easy_low),
+                    format!("HR < {}", limits.run.easy_low),
                 ),
                 _ => ("Strength".to_owned(), STRENGTH_A.to_owned()),
             },

@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use chrono::{Datelike, Days, NaiveDate, NaiveDateTime};
 use serde::Serialize;
 use serde_json::Value;
-use store::{Activity, ActivityLap, PlanDay, PlanKind, Store};
+use store::{Activity, ActivityKind, ActivityLap, PlanDay, PlanKind, Sport, Store};
 
 use crate::Result;
 use crate::doctor::Profile;
@@ -19,7 +19,6 @@ use crate::source::{APPLE, GARMIN};
 /// test: Z2 is moderate (full sentences), Z3+ (>= 135, talk breaks) is
 /// vigorous for WHO weekly-minute targets.
 pub const MODERATE_ZONE: i64 = 2;
-pub const RUN_PLAN_KINDS: [PlanKind; 3] = [PlanKind::Run, PlanKind::Long, PlanKind::Test];
 /// Free-run laps (no structured intensity) below this cadence are walking.
 pub const WALK_CADENCE_MAX: f64 = 140.0;
 pub const FORM_TREND_DAYS: u64 = 120;
@@ -66,6 +65,17 @@ pub fn lap_kind(intensity: Option<&str>, cadence: Option<f64>) -> &'static str {
     }
 }
 
+/// Lap kind of a cycling activity: warm-up and cool-down as marked, rest laps `other`,
+/// everything else `ride` (cadence says nothing about walking on a bike).
+pub fn ride_lap_kind(intensity: Option<&str>) -> &'static str {
+    match intensity.unwrap_or("") {
+        "WARMUP" => "warmup",
+        "COOLDOWN" => "cooldown",
+        "RECOVERY" | "REST" => "other",
+        _ => "ride",
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Lap {
     pub index: usize,
@@ -103,6 +113,14 @@ pub fn lap(raw: &ActivityLap, i: usize) -> Lap {
         vr_pct: truthy(raw.vr_pct).map(|v| round(v, 1)),
         balance_left: truthy(raw.balance_left).map(|v| round(v, 1)),
         power_w: truthy(raw.power_w).map(round_int),
+    }
+}
+
+/// Display lap `i` of a cycling activity (see [`ride_lap_kind`]).
+pub fn ride_lap(raw: &ActivityLap, i: usize) -> Lap {
+    Lap {
+        kind: ride_lap_kind(raw.intensity.as_deref()),
+        ..lap(raw, i)
     }
 }
 
@@ -183,6 +201,49 @@ pub fn run_summary(laps: &[Lap], cap: f64) -> Option<RunSummary> {
     })
 }
 
+/// The lap check of a ride: ride laps of at least one minute against the ride HR cap.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct RideSummary {
+    pub ride_laps: usize,
+    pub avg_speed_kmh: Option<f64>,
+    pub avg_hr: Option<i64>,
+    pub max_hr: Option<f64>,
+    pub laps_over_cap: usize,
+    pub power_w: Option<f64>,
+}
+
+/// Summary of the ride laps (kind `ride`, at least one minute); `None` if none.
+pub fn ride_summary(laps: &[Lap], cap: f64) -> Option<RideSummary> {
+    let rides: Vec<&Lap> = laps
+        .iter()
+        .filter(|l| l.kind == "ride" && l.minutes >= 1.0)
+        .collect();
+    if rides.is_empty() {
+        return None;
+    }
+    let hours: f64 = rides.iter().map(|l| l.minutes / 60.0).sum();
+    let meters: i64 = rides.iter().map(|l| l.meters).sum();
+    let hr_laps: Vec<(&Lap, f64)> = rides
+        .iter()
+        .filter_map(|l| truthy(l.avg_hr).map(|hr| (*l, hr)))
+        .collect();
+    let hr_mins: f64 = hr_laps.iter().map(|(l, _)| l.minutes).sum();
+    Some(RideSummary {
+        ride_laps: rides.len(),
+        avg_speed_kmh: (meters > 0 && hours > 0.0)
+            .then(|| round(meters as f64 / 1000.0 / hours, 1)),
+        avg_hr: (hr_mins != 0.0).then(|| {
+            round_int(hr_laps.iter().map(|(l, hr)| hr * l.minutes).sum::<f64>() / hr_mins)
+        }),
+        max_hr: rides
+            .iter()
+            .filter_map(|l| truthy(l.max_hr))
+            .reduce(f64::max),
+        laps_over_cap: hr_laps.iter().filter(|(_, hr)| *hr > cap).count(),
+        power_w: time_weighted(&rides, |l| l.power_w.map(|p| p as f64)),
+    })
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct ZoneMinutes {
     pub zone: i64,
@@ -207,6 +268,20 @@ pub struct Workout {
     pub zones: Vec<ZoneMinutes>,
     pub laps: Vec<Lap>,
     pub run_summary: Option<RunSummary>,
+    /// Lap check of a Garmin ride against the ride HR cap; `None` for anything else and
+    /// while the profile has no ride zones.
+    pub ride_summary: Option<RideSummary>,
+    /// The HR cap the laps were checked against (running cap, or the ride cap for rides;
+    /// `None` for a ride without ride zones and for Apple Health rides).
+    pub hr_cap: Option<u32>,
+}
+
+/// HR caps of the lap check, per Sport.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LapCaps {
+    pub run: u32,
+    /// `None` while the profile has no ride zones.
+    pub ride: Option<u32>,
 }
 
 impl Workout {
@@ -243,7 +318,12 @@ pub(crate) fn week_start(d: NaiveDate) -> NaiveDate {
 /// Workouts with local start date in `[start, end]`, newest first. Apple
 /// sessions within 10 minutes of a Garmin start are dropped (the same
 /// session recorded by the watch).
-pub fn workouts(store: &Store, start: NaiveDate, end: NaiveDate, cap: f64) -> Result<Vec<Workout>> {
+pub fn workouts(
+    store: &Store,
+    start: NaiveDate,
+    end: NaiveDate,
+    caps: LapCaps,
+) -> Result<Vec<Workout>> {
     let mut rows: Vec<(NaiveDateTime, Activity)> = store
         .activities_range(&iso(minus_days(start, 1)), "9999-12-31", None)?
         .into_iter()
@@ -268,11 +348,12 @@ pub fn workouts(store: &Store, start: NaiveDate, end: NaiveDate, cap: f64) -> Re
         {
             continue;
         }
+        let ride = a.kind == ActivityKind::Cycling;
         let laps: Vec<Lap> = store
             .laps_for(&a.id)?
             .iter()
             .enumerate()
-            .map(|(i, l)| lap(l, i))
+            .map(|(i, l)| if ride { ride_lap(l, i) } else { lap(l, i) })
             .collect();
         let zones = store
             .hr_zones_for(&a.id)?
@@ -283,7 +364,20 @@ pub fn workouts(store: &Store, start: NaiveDate, end: NaiveDate, cap: f64) -> Re
                 minutes: round(z.seconds.unwrap_or(0.0) / 60.0, 1),
             })
             .collect();
-        let run_summary = run_summary(&laps, cap);
+        // Apple Health rides only count as exercise minutes: no lap check.
+        let hr_cap = match (ride, a.source == GARMIN) {
+            (true, true) => caps.ride,
+            (true, false) => None,
+            (false, _) => Some(caps.run),
+        };
+        let run_summary = if ride {
+            None
+        } else {
+            run_summary(&laps, f64::from(caps.run))
+        };
+        let ride_summary = hr_cap
+            .filter(|_| ride)
+            .and_then(|cap| ride_summary(&laps, f64::from(cap)));
         out.push(Workout {
             name: if a.name.is_empty() {
                 a.kind.as_str().to_string()
@@ -302,6 +396,8 @@ pub fn workouts(store: &Store, start: NaiveDate, end: NaiveDate, cap: f64) -> Re
             zones,
             laps,
             run_summary,
+            ride_summary,
+            hr_cap,
             id: a.id,
         });
     }
@@ -867,6 +963,8 @@ impl FormZones {
 pub struct ExerciseDashboard {
     pub generated_at: String,
     pub easy_hr: [u32; 2],
+    /// Ride Easy range from the profile's ride zones; `None` until set.
+    pub ride_hr: Option<[u32; 2]>,
     pub who_targets: WhoTargets,
     pub today: Today,
     pub daily: Vec<DailyPoint>,
@@ -891,7 +989,11 @@ pub fn who_minutes(zones: &[ZoneMinutes]) -> (f64, f64) {
 pub fn dashboard(store: &Store, today: NaiveDate, days: u32) -> Result<ExerciseDashboard> {
     let days = u64::from(days.max(1));
     let start = minus_days(today, days - 1);
-    let cap = f64::from(EASY_HR.1);
+    let ride_zones = crate::sport::ride_zones(&crate::sport::profile_json(store)?);
+    let caps = LapCaps {
+        run: EASY_HR.1,
+        ride: ride_zones.map(|z| z.easy_high),
+    };
     let today_s = iso(today);
 
     let readiness = metric_by_day(store, GARMIN, "training_readiness", start, today)?;
@@ -902,8 +1004,8 @@ pub fn dashboard(store: &Store, today: NaiveDate, days: u32) -> Result<ExerciseD
     let hrv = metric_by_day(store, APPLE, "hrv", start, today)?;
     // A night is keyed by the evening it starts, so "last night" for today is yesterday's key.
     let sleep = sleep_by_night(store, minus_days(start, 1), today)?;
-    let workouts = workouts(store, start, today, cap)?;
-    let form_runs = self::workouts(store, minus_days(today, FORM_TREND_DAYS - 1), today, cap)?;
+    let workouts = workouts(store, start, today, caps)?;
+    let form_runs = self::workouts(store, minus_days(today, FORM_TREND_DAYS - 1), today, caps)?;
     let ecg = store.latest_ecg()?;
     rhr.extend(rhr_garmin);
 
@@ -1000,13 +1102,19 @@ pub fn dashboard(store: &Store, today: NaiveDate, days: u32) -> Result<ExerciseD
         .plan_range(&iso(start), &horizon)?
         .into_iter()
         .map(|p| {
-            let run_day = RUN_PLAN_KINDS.contains(&p.kind);
+            // A Run day is done by a run, a Ride day by a ride; other days by anything.
+            let sport = p.kind.sport();
+            let run_day = sport.is_some();
             let done_ws: Vec<&Workout> = by_date
                 .get(p.day.as_str())
                 .into_iter()
                 .flatten()
                 .copied()
-                .filter(|w| !run_day || w.activity_type == "running")
+                .filter(|w| match sport {
+                    Some(Sport::Run) => w.activity_type == "running",
+                    Some(Sport::Ride) => w.activity_type == "cycling",
+                    None => true,
+                })
                 .collect();
             let done = if p.day > today_s {
                 None
@@ -1062,6 +1170,7 @@ pub fn dashboard(store: &Store, today: NaiveDate, days: u32) -> Result<ExerciseD
     Ok(ExerciseDashboard {
         generated_at: chrono::Local::now().format("%Y-%m-%dT%H:%M:%S").to_string(),
         easy_hr: [EASY_HR.0, EASY_HR.1],
+        ride_hr: ride_zones.map(|z| [z.easy_low, z.easy_high]),
         who_targets: WHO_TARGETS,
         today: Today {
             date: today_s.clone(),

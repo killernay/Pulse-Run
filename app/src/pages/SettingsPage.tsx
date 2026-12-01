@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { ClipboardCheck, FileHeart, FlaskConical, Link2, Moon, Sun, Unlink, UserRound, Info, Upload } from 'lucide-react';
+import { Bike, ClipboardCheck, FileHeart, FlaskConical, Link2, Moon, Sun, Unlink, UserRound, Info, Upload } from 'lucide-react';
 import NOTICE from '../../../NOTICE?raw';
 import { api, errorText, isTauri, pickFile, type GarminConnection, type ImportCounts } from '../api';
 import { GarminConnect } from '../components/GarminConnect';
 import { ProfileForm } from '../components/ProfileForm';
 import { SCREENING_KEY, ScreeningForm, ScreeningResult } from '../components/ScreeningForm';
+import { SportPicker } from '../components/SportPicker';
 import { localToday } from '../components/TrainingTab';
 import { CardHeader } from '../components/exercise/shared';
 import { useTheme } from '../theme/theme';
@@ -307,10 +308,21 @@ function AboutSection() {
   );
 }
 
+function SportSection() {
+  const { t } = useTranslation();
+  return (
+    <section className="chart-card">
+      <CardHeader icon={<Bike size={18} color="var(--text-muted)" />} title={t('settings.sport.title')} />
+      <SportPicker />
+    </section>
+  );
+}
+
 export function SettingsPage() {
   return (
     <>
       <GarminSection />
+      <SportSection />
       <ProfileSection />
       <ScreeningSection />
       <ImportSection />

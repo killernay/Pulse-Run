@@ -69,6 +69,7 @@ fn template(key: &str) -> WorkoutTemplate {
         name: "Run/Walk 3/1".into(),
         description: "3 min run, 1 min walk".into(),
         steps: json!([{"run_s": 180, "walk_s": 60, "repeat": 10}]),
+        sport: Sport::Run,
         garmin_workout_id: None,
         garmin_description: None,
     }
@@ -92,14 +93,14 @@ fn migrations_are_idempotent_on_disk() {
     let _ = std::fs::remove_file(&path);
     {
         let s = Store::open(&path).unwrap();
-        assert_eq!(s.schema_version().unwrap(), 2);
+        assert_eq!(s.schema_version().unwrap(), 3);
         s.upsert_metric(&metric("garmin", "resting_hr", "2026-11-01", 58.0))
             .unwrap();
     }
     // Re-open twice: no migration re-run, data intact.
     for _ in 0..2 {
         let s = Store::open(&path).unwrap();
-        assert_eq!(s.schema_version().unwrap(), 2);
+        assert_eq!(s.schema_version().unwrap(), 3);
         let rows = s
             .metrics_range("resting_hr", None, "2026-11-01", "2026-11-01")
             .unwrap();
@@ -573,6 +574,30 @@ fn plan_replace_is_atomic() {
 }
 
 #[test]
+fn ride_days_and_templates_roundtrip() {
+    let s = mem();
+    let mut ride = template("ride30");
+    ride.sport = Sport::Ride;
+    s.upsert_workout_template(&ride).unwrap();
+    s.upsert_workout_template(&template("rw31")).unwrap();
+    let days = [
+        plan_day("2026-12-01", PlanKind::Ride, Some("ride30")),
+        plan_day("2026-12-02", PlanKind::LongRide, Some("ride30")),
+        plan_day("2026-12-03", PlanKind::RideTest, Some("ride30")),
+    ];
+    s.replace_plan(&days).unwrap();
+    assert_eq!(s.plan_range("2026-12-01", "2026-12-31").unwrap(), days);
+    assert_eq!(
+        s.workout_template("ride30").unwrap().unwrap().sport,
+        Sport::Ride
+    );
+    assert_eq!(
+        s.workout_template("rw31").unwrap().unwrap().sport,
+        Sport::Run
+    );
+}
+
+#[test]
 fn settings_roundtrip() {
     #[derive(Debug, PartialEq, Serialize, Deserialize)]
     struct Zones {
@@ -643,6 +668,11 @@ fn kind_enums_roundtrip_text() {
     }
     for k in PlanKind::ALL {
         assert_eq!(PlanKind::parse(k.as_str()), Some(*k));
+        assert_eq!(serde_json::to_value(k).unwrap(), json!(k.as_str()));
     }
+    assert_eq!(PlanKind::LongRide.sport(), Some(Sport::Ride));
+    assert_eq!(PlanKind::Test.sport(), Some(Sport::Run));
+    assert_eq!(PlanKind::Walk.sport(), None);
+    assert_eq!(serde_json::to_value(Sport::Ride).unwrap(), json!("ride"));
     assert_eq!(ActivityKind::parse("swimming"), None);
 }

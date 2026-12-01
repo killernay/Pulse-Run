@@ -2,11 +2,12 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Activity, Check, Send } from 'lucide-react';
-import { api, canPush, errorText, type OnboardingStatus, type ScreeningUpdated, type SyncStart } from '../api';
+import { api, canPush, errorText, kindSport, type OnboardingStatus, type ScreeningUpdated, type SyncStart } from '../api';
 import { GarminConnect } from '../components/GarminConnect';
 import { ProfileForm } from '../components/ProfileForm';
 import { SCREENING_KEY, ScreeningForm, ScreeningResult } from '../components/ScreeningForm';
-import { KIND_COLOR, localToday } from '../components/TrainingTab';
+import { KIND_COLOR, localToday, RideZonesNeeded } from '../components/TrainingTab';
+import { SportPicker } from '../components/SportPicker';
 import { fmtWeekdayDayMonth } from '../i18n/format';
 import { LanguageSelect } from '../i18n/LanguageSelect';
 import { isSyncFailure, syncMessageText, useSyncStatus } from '../sync';
@@ -61,8 +62,8 @@ function ScreeningStep({ onPlan, onSkipPlan, onBack, headingRef }: {
   );
 }
 
-function PlanStep({ garmin, onNext, onBack, headingRef }: {
-  garmin: OnboardingStatus['garmin']; onNext: () => void; onBack: () => void; headingRef: React.RefObject<HTMLHeadingElement>;
+function PlanStep({ garmin, onNext, onBack, onProfile, headingRef }: {
+  garmin: OnboardingStatus['garmin']; onNext: () => void; onBack: () => void; onProfile: () => void; headingRef: React.RefObject<HTMLHeadingElement>;
 }) {
   const { t } = useTranslation();
   const { data, isLoading, isError, error } = useQuery({ queryKey: ['plan'], queryFn: api.planGet });
@@ -88,6 +89,10 @@ function PlanStep({ garmin, onNext, onBack, headingRef }: {
             </div>
           ))}
         </div>
+      )}
+      {data?.days.length === 0 && data.sport.primary === 'ride' && !data.sport.ride_zones && <RideZonesNeeded onOpenSettings={onProfile} />}
+      {data?.days.some((d) => kindSport(d.kind) === 'ride') && (
+        <p className="field-help">{t('plan.ride.edgeNote')}</p>
       )}
       <div className="notice">
         {canPush(garmin) ? t('onboarding.plan.pushHint', { n: runs }) : t('onboarding.plan.needsLogin')}
@@ -252,6 +257,7 @@ export function Onboarding({ status, onFinish }: { status: OnboardingStatus; onF
         {step === 1 && (
           <section className="chart-card">
             <StepHead headingRef={headingRef} title={t('settings.profile.title')} sub={t('onboarding.profile.sub')} />
+            <SportPicker />
             {profileQuery.isError && <p className="notice notice-bad" role="alert">{errorText(profileQuery.error)}</p>}
             {profileQuery.isLoading && (
               <div className="skeleton" style={{ height: 320 }} aria-busy="true" aria-label={t('settings.profile.loading')} />
@@ -270,7 +276,7 @@ export function Onboarding({ status, onFinish }: { status: OnboardingStatus; onF
         )}
 
         {step === 3 && (
-          <PlanStep headingRef={headingRef} garmin={status.garmin} onBack={() => setStep(2)} onNext={() => setStep(4)} />
+          <PlanStep headingRef={headingRef} garmin={status.garmin} onBack={() => setStep(2)} onNext={() => setStep(4)} onProfile={() => setStep(1)} />
         )}
 
         {step === 4 && <SyncStep headingRef={headingRef} onFinish={onFinish} />}

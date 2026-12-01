@@ -96,6 +96,8 @@ can get back to exercising safely, the way I did.
 - Pulse Run เป็นแอป macOS สำหรับซ้อมวิ่งแบบคุมอัตราการเต้นหัวใจ ออกแบบมาสำหรับผู้ที่มีภาวะหัวใจห้องบนสั่นพลิ้ว (AF)
 - ดึงข้อมูลจาก Garmin Connect อัตโนมัติ (ตอนเปิดแอปและทุก 2 ชั่วโมง) แสดง Readiness, HRV, การนอน และ Body Battery
 - มีแผนซ้อม AF Base และส่ง workouts เข้าปฏิทิน Garmin ได้ (ต้องล็อกอินด้วยอีเมล + รหัสผ่าน เพราะ Personal API key อ่านได้อย่างเดียว)
+- เลือกกีฬาหลักเป็นวิ่งหรือปั่นได้ (ตอนตั้งค่าครั้งแรก หรือ ตั้งค่า → กีฬา) แผนปั่นต้องมีโซน HR สำหรับการปั่นในโปรไฟล์ก่อน
+  **การปั่นยังเป็นรุ่นทดลอง** จนกว่าจะได้ทดสอบกับข้อมูลการปั่นจริงจาก Garmin และ **Garmin Edge ไม่มีเซนเซอร์ HR ในตัว** ต้องใส่สายคาดอกหรือนาฬิกาที่ส่งค่า HR
 - สร้างรายงานสำหรับแพทย์ (พิมพ์หรือบันทึกเป็น PDF) และมี AI โค้ชแบบไม่บังคับ ใช้ OpenRouter key ของคุณเอง
 - นำเข้าข้อมูล Apple Health ด้วยมือได้ (ไฟล์ export.zip จากแอปสุขภาพบน iPhone) ที่ ตั้งค่า → นำเข้าข้อมูล ส่วนการซิงก์อัตโนมัติจาก iPhone ยังไม่เปิดให้ใช้
 - ข้อมูลทั้งหมดเก็บในเครื่องนี้เท่านั้น สลับภาษาไทย/อังกฤษได้ที่ ตั้งค่า → การแสดงผล
@@ -175,6 +177,12 @@ medical conditions into account, instead of being one generic program for health
 - **Plan**: the AF Base training plan (run/walk intervals with HR kept in the Easy zone), with a
   workout library showing the exact steps and HR targets that go to the watch. One button uploads
   the workouts and schedules them on your Garmin Training Calendar.
+- **Cycling (experimental)**: choose running or cycling as your primary Sport (onboarding or
+  Settings → Sport). A Ride plan has the same 30-day structure with Ride Easy (30 → 55 min),
+  Long Ride (45 → 90 min) and a 20-minute Ride Test, HR targets from your own ride HR zones; these
+  durations are starting values a clinician still has to review. Garmin rides get the same lap
+  check against the ride HR cap; Apple Health rides only count as exercise minutes and in the doctor
+  report. Cycling stays experimental until real Garmin ride data has been tested.
 - **Doctor report**: a 30- or 90-day summary (exercise dose, sessions, rhythm, vitals, lab results,
   proposed adjustments, questions, space for clinician notes) to print or save as PDF.
 - **AI coach (optional)**: weekly review, questions, and proposed plan changes through
@@ -292,10 +300,16 @@ and upper bound, talk-test break, watch alert, stop alert). These drive the plan
 and the doctor report. The defaults are examples; set them with your doctor. Nothing here leaves
 your Mac unless you turn on the AI coach and allow it (see below).
 
+Choose your primary Sport (running or cycling) at the top of this step. Cycling has its own HR
+zones: enter the four values with the test, its date and the medication you took at the time, or
+tick that your doctor confirmed the running values apply (they are copied). Without ride zones the
+app creates no Ride plan.
+
 ### Step 3: Training plan
 
 A preview of the 30-day AF Base plan, starting on the next Saturday. If you signed in with email you
-can **Send to Garmin** now, or later from the Plan page.
+can **Send to Garmin** now, or later from the Plan page. With cycling as the primary Sport this is
+the Ride version of the plan.
 
 ### Step 4: First sync
 
@@ -365,6 +379,11 @@ A Training Readiness below 50 means take it easy.
   Then **sync your watch** in Garmin Connect and open **Training Calendar** on the watch.
 - This needs an email sign-in. With only a Personal API key the button says
   **Sign in to Garmin to send** and opens Settings.
+- Ride workouts upload with Garmin's cycling sport type and land on the same calendar. **Garmin
+  Edge has no heart-rate sensor**: wear a chest strap or a watch that broadcasts HR, or the Ride HR
+  alerts won't work.
+- Changing the primary Sport in Settings asks whether to replace the remaining plan days with the
+  new Sport's base plan; past days never change.
 
 ### Doctor report
 
@@ -430,7 +449,9 @@ then, repeat the export and import whenever you want fresh Apple data.
 ## Supported devices
 
 Pulse Run focuses on **Garmin** watches (synced from Garmin Connect) and **Apple Watch** (via the
-Apple Health export), because those are the devices I use and can test every day.
+Apple Health export), because those are the devices I use and can test every day. Cycling with a
+Garmin watch or Edge is **experimental** until real Garmin ride data has been tested; an Edge needs
+a chest strap or a watch broadcasting HR.
 
 Other brands (Polar, Coros, Suunto, Huawei, Samsung, Fitbit, Wahoo and others) are welcome. To add
 one I need the device itself to develop and test against its real data, so please send me one.

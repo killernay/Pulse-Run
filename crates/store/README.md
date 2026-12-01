@@ -30,8 +30,8 @@ let store = store::Store::open(app_data_dir.join("pulse-run.sqlite"))?;
 | `ecg` | `recorded_local` | `classification`, `avg_hr`, `source`, `device` |
 | `lab_result` | `(test_key, collected_on)` | `name`, `value`, `unit`, `ref_low`, `ref_high`, `source`, `ord` |
 | `lab_panel` | `collected_on` | `source`, `notes_json` |
-| `workout_template` | `key` | `name`, `description`, `steps_json`, `garmin_workout_id`, `garmin_description` |
-| `plan_day` | `day` | `kind` (rest\|walk\|strength\|run\|long\|test), `title`, `detail`, `workout_key` → `workout_template(key)` |
+| `workout_template` | `key` | `name`, `description`, `steps_json`, `garmin_workout_id`, `garmin_description`, `sport` (run\|ride) |
+| `plan_day` | `day` | `kind` (rest\|walk\|strength\|run\|long\|test\|ride\|long_ride\|ride_test), `title`, `detail`, `workout_key` → `workout_template(key)` |
 | `settings` | `key` | `value_json` |
 | `sync_log` | `id` | `at`, `source`, `ok`, `message`, `counts_json` |
 

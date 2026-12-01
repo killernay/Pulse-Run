@@ -332,3 +332,43 @@ fn doctor_report_without_profile_or_data() {
     );
     assert_eq!(r.findings[0].level, "watch");
 }
+
+#[test]
+fn doctor_report_counts_ride_minutes_and_checks_rides_against_the_ride_cap() {
+    let s = Store::open_in_memory().unwrap();
+    s.set_setting(
+        PROFILE_KEY,
+        &json!({
+            "hr_zones": {"easy": [115, 128], "stop_alert": 150},
+            "ride_zones": {"easy": [110, 122], "alert_high": 127, "stop_alert": 140,
+                           "source": {"test": "talk_test", "date": "2026-10-01"}}
+        }),
+    )
+    .unwrap();
+    for a in [
+        // Garmin ride over the ride stop (140) but under the running one (150).
+        act("garmin:10", "garmin", ActivityKind::Cycling, "2026-11-20T07:00:00", 2700.0, None, 145.0),
+        // Apple Health ride: counted in minutes, under the ride stop.
+        act("apple:11", "apple", ActivityKind::Cycling, "2026-11-22T17:00:00", 1800.0, None, 132.0),
+        // Run at 145: under the running stop, not flagged.
+        act("garmin:12", "garmin", ActivityKind::Running, "2026-11-24T06:00:00", 2160.0, Some(160.0), 145.0),
+    ] {
+        s.upsert_activity(&a).unwrap();
+    }
+    let r = report(&s, d("2026-11-26"), 14).unwrap();
+    let kinds: Vec<&str> = r.sessions.iter().map(|x| x.kind.as_str()).collect();
+    assert_eq!(kinds, ["ride", "ride", "run"]);
+    assert_eq!(
+        (r.totals.run_min, r.totals.walk_min, r.totals.ride_min, r.totals.other_min),
+        (36, 0, 75, 0)
+    );
+    assert_eq!(r.weeks.iter().map(|w| w.ride_min).sum::<i64>(), 75);
+    let texts: Vec<&str> = r.findings.iter().map(|f| f.text.as_str()).collect();
+    assert!(texts[0].contains("Run 36 min, walk 0 min, ride 75 min over 14 days."), "{}", texts[0]);
+    assert!(texts.iter().all(|t| !t.starts_with("Max HR above 150")), "{texts:?}");
+    assert!(texts.contains(
+        &"Max HR above the ride stop alert 140 bpm during rides: 2026-11-20 (145 bpm, avg 118). \
+          Possible AF with rapid ventricular response vs. optical artefact."
+    ), "{texts:?}");
+    assert_eq!(r.patient.ride_zones.as_ref().unwrap()["stop_alert"], 140);
+}

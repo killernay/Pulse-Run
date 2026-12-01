@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Printer } from 'lucide-react';
 import { api, errorText, printPage, type DoctorReport, type ScreeningStatus } from '../api';
 import { fmtNumMax } from '../i18n/format';
+import { zoneSourceText } from './ProfileForm';
 
 // Finding levels map onto status colours: action → bad, watch → warn, info → neutral.
 const LEVEL_COLOR: Record<string, string> = { action: 'var(--bad)', watch: 'var(--warn)', info: 'var(--text-muted)' };
@@ -103,6 +104,16 @@ export function DoctorReportTab() {
             talk: p.hr_zones?.talk_test_break,
             stop: p.hr_zones?.stop_alert,
           })}
+          {p.hr_zones?.source && ` · ${zoneSourceText(p.hr_zones.source)}`}
+          {p.ride_zones && (
+            <>
+              <br />
+              {p.ride_zones.same_as_run
+                ? t('doctor.summary.rideSame', { easy: p.ride_zones.easy?.join('–'), stop: p.ride_zones.stop_alert })
+                : t('doctor.summary.rideZones', { easy: p.ride_zones.easy?.join('–'), alert: p.ride_zones.alert_high, stop: p.ride_zones.stop_alert })}
+              {!p.ride_zones.same_as_run && p.ride_zones.source && ` · ${zoneSourceText(p.ride_zones.source)}`}
+            </>
+          )}
           <br />
           <span style={{ color: 'var(--text-muted)' }}>{t('doctor.summary.generated', { at: r.generated_at })}</span>
         </p>
@@ -127,6 +138,7 @@ export function DoctorReportTab() {
             total: tot.total_min,
             run: tot.run_min,
             walk: tot.walk_min,
+            ride: tot.ride_min,
             other: tot.other_min,
             km: tot.km,
           })}
@@ -137,13 +149,14 @@ export function DoctorReportTab() {
             t('doctor.dose.sessions'),
             t('doctor.dose.runMin'),
             t('doctor.dose.walkMin'),
+            t('doctor.dose.rideMin'),
             t('doctor.dose.otherMin'),
             'km',
             t('doctor.avgHr'),
             t('doctor.maxHr'),
             t('doctor.dose.stepsPerDay'),
           ]}
-          rows={r.weeks.map((w) => [w.week, w.sessions, w.run_min, w.walk_min, w.other_min, w.km, w.avg_hr, w.max_hr, w.steps_per_day == null ? null : fmtNumMax(w.steps_per_day, 0)])}
+          rows={r.weeks.map((w) => [w.week, w.sessions, w.run_min, w.walk_min, w.ride_min, w.other_min, w.km, w.avg_hr, w.max_hr, w.steps_per_day == null ? null : fmtNumMax(w.steps_per_day, 0)])}
         />
       </Section>
 

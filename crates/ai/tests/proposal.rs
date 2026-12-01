@@ -5,7 +5,8 @@ use ai::proposal::{apply, schema, validate};
 use ai::{Error, Lang, UI_LANGUAGE_KEY};
 use chrono::NaiveDate;
 use pulse_core::doctor::PROFILE_KEY;
-use pulse_core::plan::Plan;
+use pulse_core::plan::{Plan, ride_library};
+use pulse_core::sport::{Sport, SportZones};
 use serde_json::{Value, json};
 use store::{PlanKind, Store};
 
@@ -110,12 +111,81 @@ fn profile_hr_zones_set_the_cap() {
         "hr_zones": { "easy": [110, 125], "stop_alert": 145 }, "alert_high": 130
     }));
     assert_eq!(
-        (l.easy_low, l.easy_high, l.stop, l.alert_high),
+        (l.run.easy_low, l.run.easy_high, l.run.stop, l.run.alert_high),
         (110, 125, 145, 130)
     );
     let mut c = change("2026-11-28", "walk", "run", Some("rw3x7"));
     c["reason"] = json!("HR 126 ยังโอเค");
     assert_eq!(codes(&json!({ "changes": [c] }), &l), ["hr_change"]);
+}
+
+const RIDE: SportZones = SportZones {
+    easy_low: 110,
+    easy_high: 122,
+    alert_high: 127,
+    stop: 140,
+};
+
+fn ride_limits() -> SafetyLimits {
+    SafetyLimits {
+        ride: Some(RIDE),
+        ..SafetyLimits::default()
+    }
+    .with_primary(Sport::Ride)
+}
+
+fn ride_codes(plan: &Plan, v: &Value, limits: &SafetyLimits) -> Vec<&'static str> {
+    validate(v, plan, today(), limits, Lang::En)
+        .1
+        .iter()
+        .map(|x| x.code)
+        .collect()
+}
+
+#[test]
+fn ride_days_are_checked_against_the_ride_cap() {
+    // Ride plan: 2026-11-28 walk, 2026-11-29 long_ride (long_ride45), 2026-12-02 ride (ride45).
+    let plan = Plan::ride_base(plan_start(), &RIDE);
+    let l = ride_limits();
+    let v = json!({ "changes": [change("2026-11-28", "walk", "ride", Some("ride45"))] });
+    assert!(ride_codes(&plan, &v, &l).is_empty());
+    let v = json!({ "changes": [change("2026-11-29", "long_ride", "ride", Some("ride30"))] });
+    assert!(ride_codes(&plan, &v, &l).is_empty());
+    let v = json!({ "changes": [change("2026-11-29", "long_ride", "ride", Some("long_ride45"))] });
+    assert_eq!(ride_codes(&plan, &v, &l), ["kind_mismatch"]);
+
+    // 124 bpm is under the running cap (128) but over the ride cap (122).
+    let mut c = change("2026-11-28", "walk", "ride", Some("ride45"));
+    c["reason"] = json!("HR 124 is fine");
+    assert_eq!(ride_codes(&plan, &json!({ "changes": [c] }), &l), ["hr_change"]);
+    let mut c = change("2026-11-28", "walk", "run", Some("rw3x7"));
+    c["reason"] = json!("HR 124 is fine");
+    let run_plan = Plan::af_base(plan_start());
+    assert!(ride_codes(&run_plan, &json!({ "changes": [c] }), &SafetyLimits::default()).is_empty());
+}
+
+#[test]
+fn proposals_never_switch_between_run_and_ride() {
+    // A run plan whose library also holds the ride workouts.
+    let mut plan = Plan::af_base(plan_start());
+    plan.workouts.extend(ride_library(&RIDE));
+    let l = ride_limits();
+    let v = json!({ "changes": [change("2026-11-29", "long", "long_ride", Some("long_ride45"))] });
+    assert_eq!(ride_codes(&plan, &v, &l), ["sport_switch"]);
+    // A rest/walk day takes the Sport of the plan's next training day.
+    let v = json!({ "changes": [change("2026-11-28", "walk", "ride", Some("ride45"))] });
+    assert_eq!(ride_codes(&plan, &v, &l), ["sport_switch"]);
+
+    let ride_plan = Plan::ride_base(plan_start(), &RIDE);
+    let v = json!({ "changes": [change("2026-12-02", "ride", "run", Some("rw3x7"))] });
+    let mut ride_plan_with_runs = ride_plan.clone();
+    ride_plan_with_runs.workouts.extend(pulse_core::plan::library());
+    assert_eq!(ride_codes(&ride_plan_with_runs, &v, &l), ["sport_switch"]);
+
+    // No ride zones: no Ride may be planned.
+    let no_zones = SafetyLimits::default().with_primary(Sport::Ride);
+    let v = json!({ "changes": [change("2026-11-28", "walk", "ride", Some("ride45"))] });
+    assert_eq!(ride_codes(&ride_plan, &v, &no_zones), ["no_ride_zones"]);
 }
 
 #[test]

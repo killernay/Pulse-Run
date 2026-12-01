@@ -75,6 +75,11 @@ async fn get_re(server: &MockServer, re: &str, resp: ResponseTemplate) {
 }
 
 async fn mount_garmin(server: &MockServer) {
+    mount_garmin_with(server, "activities.json").await;
+}
+
+/// The fake Garmin with `activities` as the activity list.
+async fn mount_garmin_with(server: &MockServer, activities: &str) {
     get(
         server,
         "/userprofile-service/socialProfile",
@@ -114,7 +119,7 @@ async fn mount_garmin(server: &MockServer) {
     get(
         server,
         "/activitylist-service/activities/search/activities",
-        ok(fixture("activities.json")),
+        ok(fixture(activities)),
     )
     .await;
     get(
@@ -371,4 +376,59 @@ fn futures_are_send() {
 /// AF Base day 0 (a Saturday) for these fixtures.
 fn plan_start() -> NaiveDate {
     NaiveDate::from_ymd_opt(2026, 11, 14).unwrap()
+}
+
+#[tokio::test]
+async fn ride_sync_stores_laps_and_zones_for_the_lap_check() {
+    let server = MockServer::start().await;
+    mount_garmin_with(&server, "activities_ride.json").await;
+    get(
+        &server,
+        "/activity-service/activity/21000000004/splits",
+        ok(fixture("splits_ride.json")),
+    )
+    .await;
+    get(
+        &server,
+        "/activity-service/activity/21000000004/hrTimeInZones",
+        ok(fixture("hr_zones_ride.json")),
+    )
+    .await;
+    let c = client(&server, login_tokens());
+    let store = Mutex::new(Store::open_in_memory().unwrap());
+
+    let counts = SyncEngine::new(today())
+        .run(&c, &store, Mode::Incremental)
+        .await
+        .unwrap();
+    assert_eq!(counts.activities, 1);
+    assert_eq!((counts.details, counts.laps, counts.hr_zones), (1, 4, 5));
+
+    let s = store.lock().unwrap();
+    let ride = s.activity("garmin:21000000004").unwrap().unwrap();
+    assert_eq!(ride.kind, store::ActivityKind::Cycling);
+    assert_eq!(s.laps_for(&ride.id).unwrap().len(), 4);
+    assert_eq!(s.hr_zones_for(&ride.id).unwrap().len(), 5);
+
+    // The lap check compares the ride laps with the ride HR cap from the profile.
+    s.set_setting(
+        pulse_core::doctor::PROFILE_KEY,
+        &json!({ "ride_zones": {
+            "easy": [110, 124], "alert_high": 130, "stop_alert": 140,
+            "source": { "test": "talk_test", "date": "2026-11-01", "medication": "bisoprolol" }
+        } }),
+    )
+    .unwrap();
+    let dash = pulse_core::exercise::dashboard(&s, today(), 7).unwrap();
+    assert_eq!(dash.ride_hr, Some([110, 124]));
+    let w = &dash.workouts[0];
+    assert_eq!((w.activity_type, w.hr_cap), ("cycling", Some(124)));
+    assert!(w.run_summary.is_none());
+    let kinds: Vec<&str> = w.laps.iter().map(|l| l.kind).collect();
+    assert_eq!(kinds, ["warmup", "ride", "ride", "cooldown"]);
+    let r = w.ride_summary.as_ref().unwrap();
+    assert_eq!((r.ride_laps, r.laps_over_cap), (2, 1));
+    assert_eq!(r.avg_speed_kmh, Some(23.1));
+    assert_eq!(r.avg_hr, Some(123));
+    assert_eq!(w.zones.len(), 5);
 }

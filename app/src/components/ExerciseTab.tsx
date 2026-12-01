@@ -5,7 +5,8 @@ import {
   Footprints, TrendingDown, BarChart3, CalendarDays, Flame, Target, Check, Trophy,
 } from 'lucide-react';
 import {
-  api, errorText, type EfficiencySession, type EfficiencyTest, type ExerciseDashboard, type ExerciseLap, type ExerciseWorkout, type FormZoneMetric,
+  api, errorText, kindSport, PLAN_KINDS, type EfficiencySession, type EfficiencyTest, type ExerciseDashboard, type ExerciseLap, type ExerciseWorkout, type FormZoneMetric,
+  type PlanKind,
 } from '../api';
 import { syncMessageText, syncStartText, useSyncNow, useSyncStatus } from '../sync';
 import { useTranslation } from 'react-i18next';
@@ -26,16 +27,14 @@ import { ScreeningBanner } from './ScreeningForm';
 // three.js lives in its own lazy chunk.
 const PulseTrack3D = lazy(() => import('./exercise/three/PulseTrack3D'));
 
-const PLAN_KINDS = ['rest', 'walk', 'strength', 'run', 'long', 'test'] as const;
-type PlanKind = (typeof PLAN_KINDS)[number];
 const isPlanKind = (k: string): k is PlanKind => (PLAN_KINDS as readonly string[]).includes(k);
 /** Localized plan-kind label; unknown kinds show as-is. */
 const kindLabel = (k: string) => (isPlanKind(k) ? i18n.t(`today.kind.${k}`) : k);
 
-const RUN_KINDS: Record<string, true> = { run: true, long: true, test: true };
-
-const LAP_KINDS: readonly ExerciseLap['kind'][] = ['warmup', 'run', 'walk', 'cooldown', 'other'];
+const LAP_KINDS: readonly ExerciseLap['kind'][] = ['warmup', 'run', 'walk', 'ride', 'cooldown', 'other'];
 const lapKindLabel = (k: string) => ((LAP_KINDS as readonly string[]).includes(k) ? i18n.t(`today.lapKind.${k as ExerciseLap['kind']}`) : k);
+/** km/h from a pace in seconds per km. */
+const speedKmh = (pace: number | null) => (pace ? (3600 / pace).toFixed(1) : '—');
 
 // HR zones Z1→Z5 on the effort ramp.
 const ZONE_COLORS = ['var(--effort-1)', 'var(--effort-2)', 'var(--effort-3)', 'var(--effort-4)', 'var(--effort-5)'];
@@ -213,7 +212,10 @@ function TodayCard({ data }: { data: ExerciseDashboard }) {
       <div className="chart-header">
         <div className="chart-title-group">
           <h2 id="ex-today-title"><Gauge size={18} color="var(--text-muted)" />{t('today.title')} · <span className="num">{fmtDate(today.date)}</span></h2>
-          <p className="chart-subtitle">Easy HR <span className="num">{data.easy_hr[0]}–{data.easy_hr[1]}</span> bpm</p>
+          <p className="chart-subtitle">
+            Easy HR <span className="num">{data.easy_hr[0]}–{data.easy_hr[1]}</span> bpm
+            {data.ride_hr && <> · {t('today.rideHr')} <span className="num">{data.ride_hr[0]}–{data.ride_hr[1]}</span> bpm</>}
+          </p>
         </div>
       </div>
       <div className="ex-hero">
@@ -277,7 +279,7 @@ function WeekStrip({ data }: { data: ExerciseDashboard }) {
     d.setDate(d.getDate() + 6);
     return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
   })();
-  const runs = data.plan.filter((p) => RUN_KINDS[p.kind]).sort((a, b) => a.date.localeCompare(b.date));
+  const runs = data.plan.filter((p) => isPlanKind(p.kind) && kindSport(p.kind) != null).sort((a, b) => a.date.localeCompare(b.date));
   const week = runs.filter((p) => p.date >= monday && p.date <= sunday);
   const doneCount = week.filter((p) => p.done === true).length;
 
@@ -359,12 +361,13 @@ const LAP_DYNAMICS: {
   { key: 'balance_left', metric: 'balance', head: 'L/R', fmt: fmtBalance },
 ];
 
-function LapTable({ laps, cap, zones }: { laps: ExerciseLap[]; cap: number; zones: ExerciseDashboard['form_zones'] }) {
+/** `cap` null: a ride without ride zones (no lap check); `ride`: speed instead of pace. */
+function LapTable({ laps, cap, ride, zones }: { laps: ExerciseLap[]; cap: number | null; ride: boolean; zones: ExerciseDashboard['form_zones'] }) {
   const { t } = useTranslation();
   if (laps.length === 0) return <Empty>{t('today.lap.empty')}</Empty>;
-  const scaleMax = Math.max(cap + 20, ...laps.map((l) => l.avg_hr ?? 0));
-  const capPct = (cap / scaleMax) * 100;
-  const head = [t('today.lap.col.lap'), t('today.lap.col.kind'), t('today.lap.col.time'), 'pace /km', 'HR avg', '', 'HR max', 'cadence', 'stride'];
+  const scaleMax = Math.max((cap ?? 0) + 20, ...laps.map((l) => l.avg_hr ?? 0));
+  const capPct = cap == null ? null : (cap / scaleMax) * 100;
+  const head = [t('today.lap.col.lap'), t('today.lap.col.kind'), t('today.lap.col.time'), ride ? 'km/h' : 'pace /km', 'HR avg', '', 'HR max', 'cadence', 'stride'];
   const dyn = LAP_DYNAMICS.filter((c) => laps.some((l) => l[c.key] != null));
   return (
     <div className="ex-table-wrap">
@@ -372,16 +375,16 @@ function LapTable({ laps, cap, zones }: { laps: ExerciseLap[]; cap: number; zone
         <thead>
           <tr>
             {head.map((h, i) => (
-              <th key={i} className={i < 2 ? 'l' : i === 5 ? 'l' : undefined}>{i === 5 ? t('today.cap', { cap }) : h}</th>
+              <th key={i} className={i < 2 ? 'l' : i === 5 ? 'l' : undefined}>{i === 5 && cap != null ? t('today.cap', { cap }) : h}</th>
             ))}
             {dyn.map((c) => <th key={c.key} title={t(`today.lap.dynTitle.${c.key}`)}>{c.head}</th>)}
           </tr>
         </thead>
         <tbody>
           {laps.map((lap, i) => {
-            const isRun = lap.kind === 'run';
-            const avgOver = isRun && lap.avg_hr != null && lap.avg_hr > cap;
-            const maxOver = isRun && lap.max_hr != null && lap.max_hr > cap + 10;
+            const isRun = lap.kind === 'run' || lap.kind === 'ride';
+            const avgOver = isRun && cap != null && lap.avg_hr != null && lap.avg_hr > cap;
+            const maxOver = isRun && cap != null && lap.max_hr != null && lap.max_hr > cap + 10;
             const rowCls = [maxOver ? 'ex-row--red' : avgOver ? 'ex-row--amber' : '', isRun ? '' : 'ex-row--dim'].join(' ').trim();
             const bar = maxOver ? 'var(--bad)' : avgOver ? 'var(--warn)' : 'var(--good)';
             return (
@@ -389,14 +392,14 @@ function LapTable({ laps, cap, zones }: { laps: ExerciseLap[]; cap: number; zone
                 <td className="l">{lap.index}</td>
                 <td className="l" style={{ fontWeight: isRun ? 700 : 400 }}>{lapKindLabel(lap.kind)}</td>
                 <td>{fmtMinSec(lap.minutes)}</td>
-                <td>{fmtPace(lap.pace_sec_per_km)}</td>
+                <td>{ride ? speedKmh(lap.pace_sec_per_km) : fmtPace(lap.pace_sec_per_km)}</td>
                 <td className={avgOver ? 'ex-amber' : undefined}>{round(lap.avg_hr) ?? '—'}</td>
                 <td className="l">
                   <div className="ex-hrbar" aria-hidden>
                     {lap.avg_hr != null && (
                       <div className="ex-hrbar-fill" style={vars({ '--s': Math.min(1, lap.avg_hr / scaleMax), '--bar': bar, '--i': i })} />
                     )}
-                    <div className="ex-hrbar-cap" style={{ left: `${capPct}%` }} />
+                    {capPct != null && <div className="ex-hrbar-cap" style={{ left: `${capPct}%` }} />}
                   </div>
                 </td>
                 <td className={maxOver ? 'ex-red' : undefined}>{round(lap.max_hr) ?? '—'}</td>
@@ -464,6 +467,9 @@ function WorkoutCard({ data, selectedId, onSelect }: {
   }
 
   const s = w.run_summary;
+  const rs = w.ride_summary;
+  const ride = w.activity_type === 'cycling';
+  const lapCap = ride ? w.hr_cap : (w.hr_cap ?? cap);
   return (
     <div className="chart-card reveal" style={vars({ '--i': 3 })}>
       <CardHeader
@@ -497,16 +503,33 @@ function WorkoutCard({ data, selectedId, onSelect }: {
           {t('today.workout.summary', { laps: s.run_laps, pace: fmtPace(s.avg_pace_sec_per_km) })} · HR {round(s.avg_hr) ?? '—'}
           {s.max_hr != null && ` (max ${Math.round(s.max_hr)})`} ·{' '}
           <span style={{ color: s.laps_over_cap > 0 ? 'var(--warn)' : 'var(--good)' }}>
-            {s.laps_over_cap > 0 ? t('today.workout.overCap', { n: s.laps_over_cap }) : t('today.workout.underCap', { cap })}
+            {s.laps_over_cap > 0 ? t('today.workout.overCap', { n: s.laps_over_cap }) : t('today.workout.underCap', { cap: lapCap })}
           </span>
+        </p>
+      )}
+      {rs && (
+        <p style={{ fontSize: '0.88rem', fontWeight: 600 }}>
+          {t('today.workout.rideSummary', { laps: rs.ride_laps, speed: rs.avg_speed_kmh ?? '—' })} · HR {round(rs.avg_hr) ?? '—'}
+          {rs.max_hr != null && ` (max ${Math.round(rs.max_hr)})`}
+          {rs.power_w != null && ` · ${Math.round(rs.power_w)} W`} ·{' '}
+          <span style={{ color: rs.laps_over_cap > 0 ? 'var(--warn)' : 'var(--good)' }}>
+            {rs.laps_over_cap > 0 ? t('today.workout.overCap', { n: rs.laps_over_cap }) : t('today.workout.underCap', { cap: lapCap })}
+          </span>
+        </p>
+      )}
+      {ride && lapCap == null && (
+        <p className="chart-subtitle" role="status">
+          {w.id.startsWith('garmin:') ? t('today.workout.rideNoZones') : t('today.workout.rideAppleOnly')}
         </p>
       )}
       <div className="grid-2col">
         <div style={{ minWidth: 0 }}>
-          <p className="chart-subtitle" style={{ marginBottom: 6 }}>
-            {t('today.workout.legendAvg', { cap })} = <span className="ex-amber">{t('today.workout.yellow')}</span> · {t('today.workout.legendMax', { max: cap + 10 })} = <span className="ex-red">{t('today.workout.red')}</span> · {t('today.workout.legendCap')}
-          </p>
-          <LapTable key={w.id} laps={w.laps} cap={cap} zones={data.form_zones} />
+          {lapCap != null && (
+            <p className="chart-subtitle" style={{ marginBottom: 6 }}>
+              {t(ride ? 'today.workout.legendAvgRide' : 'today.workout.legendAvg', { cap: lapCap })} = <span className="ex-amber">{t('today.workout.yellow')}</span> · {t('today.workout.legendMax', { max: lapCap + 10 })} = <span className="ex-red">{t('today.workout.red')}</span> · {t('today.workout.legendCap')}
+            </p>
+          )}
+          <LapTable key={w.id} laps={w.laps} cap={lapCap} ride={ride} zones={data.form_zones} />
         </div>
         <div style={{ minWidth: 0 }}>
           <p className="chart-subtitle" style={{ marginBottom: 6 }}>{t('today.workout.zoneTime')}</p>

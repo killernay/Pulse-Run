@@ -14,7 +14,20 @@ import i18n, { isLang, type Lang } from './i18n';
 
 // ── Shared ───────────────────────────────────────────────────────────────────
 
-export type PlanKind = 'rest' | 'walk' | 'strength' | 'run' | 'long' | 'test';
+export type PlanKind = 'rest' | 'walk' | 'strength' | 'run' | 'long' | 'test' | 'ride' | 'long_ride' | 'ride_test';
+
+/** Every plan kind, in display order. */
+export const PLAN_KINDS: readonly PlanKind[] = ['rest', 'walk', 'strength', 'run', 'long', 'test', 'ride', 'long_ride', 'ride_test'];
+
+/** A kind of exercise with its own plan and HR zones (pulse_core::sport). */
+export type Sport = 'run' | 'ride';
+
+/** Sport of a plan kind; null for rest, walk and strength days. */
+export function kindSport(kind: PlanKind): Sport | null {
+  if (kind === 'run' || kind === 'long' || kind === 'test') return 'run';
+  if (kind === 'ride' || kind === 'long_ride' || kind === 'ride_test') return 'ride';
+  return null;
+}
 
 // ── Exercise dashboard (pulse_core::exercise) ────────────────────────────────
 
@@ -53,7 +66,7 @@ export interface RunForm {
 
 export interface ExerciseLap {
   index: number;
-  kind: 'warmup' | 'run' | 'walk' | 'cooldown' | 'other';
+  kind: 'warmup' | 'run' | 'walk' | 'ride' | 'cooldown' | 'other';
   minutes: number;
   meters: number;
   pace_sec_per_km: number | null;
@@ -83,6 +96,16 @@ export interface ZoneMinutes {
   minutes: number;
 }
 
+/** Lap check of a Garmin ride against the ride HR cap. */
+export interface RideSummary {
+  ride_laps: number;
+  avg_speed_kmh: number | null;
+  avg_hr: number | null;
+  max_hr: number | null;
+  laps_over_cap: number;
+  power_w: number | null;
+}
+
 export interface ExerciseWorkout {
   id: string;
   name: string;
@@ -99,6 +122,9 @@ export interface ExerciseWorkout {
   zones: ZoneMinutes[];
   laps: ExerciseLap[];
   run_summary: RunSummary | null;
+  ride_summary: RideSummary | null;
+  /** Cap the laps were checked against; null for a ride without ride zones and for Apple Health rides. */
+  hr_cap: number | null;
 }
 
 export interface Readiness {
@@ -202,6 +228,8 @@ export interface FormTrendPoint extends RunForm {
 export interface ExerciseDashboard {
   generated_at: string;
   easy_hr: [number, number];
+  /** Ride Easy range; null until the profile has ride zones. */
+  ride_hr: [number, number] | null;
   who_targets: { good: number; best: number; too_much: number };
   today: ExerciseToday;
   daily: DailyPoint[];
@@ -221,11 +249,31 @@ export interface Medication {
   class: string;
 }
 
+/** Where a Sport's zones came from. */
+export interface ZoneSource {
+  /** talk_test | exercise_test | doctor_set | other */
+  test: string;
+  /** YYYY-MM-DD */
+  date: string;
+  /** Medication at the time. */
+  medication: string;
+}
+
 export interface HrZones {
   easy: [number, number];
   talk_test_break: number;
   very_hard?: number;
   stop_alert: number;
+  source?: ZoneSource | null;
+}
+
+/** Ride zones: the four values with their source, or the doctor's confirmation that the running values apply (then copied). */
+export interface RideZones {
+  same_as_run: boolean;
+  easy?: [number, number];
+  alert_high?: number;
+  stop_alert?: number;
+  source?: ZoneSource | null;
 }
 
 export interface Profile {
@@ -236,6 +284,30 @@ export interface Profile {
   hr_zones: HrZones;
   /** Watch HR alert ceiling for running steps. */
   alert_high: number;
+  ride_zones?: RideZones | null;
+}
+
+/** The four HR values of one Sport (pulse_core::sport::SportZones). */
+export interface SportZones {
+  easy_low: number;
+  easy_high: number;
+  alert_high: number;
+  stop: number;
+}
+
+export interface SportStatus {
+  primary: Sport;
+  /** The primary Sport was chosen at least once. */
+  chosen: boolean;
+  run_zones: SportZones;
+  /** null until the profile has usable ride zones. */
+  ride_zones: SportZones | null;
+}
+
+export interface SportChanged {
+  status: SportStatus;
+  plan_replaced: boolean;
+  plan_seeded: boolean;
 }
 
 // ── Labs (pulse_core::labs) ──────────────────────────────────────────────────
@@ -276,12 +348,14 @@ export interface DoctorReport {
     conditions: string[] | null;
     medications: Partial<Medication>[] | null;
     hr_zones: Partial<HrZones> | null;
+    ride_zones: Partial<RideZones> | null;
   };
   totals: {
     sessions: number;
     total_min: number;
     run_min: number;
     walk_min: number;
+    ride_min: number;
     other_min: number;
     weekly_avg_min: number;
     km: number;
@@ -292,6 +366,7 @@ export interface DoctorReport {
     sessions: number;
     run_min: number;
     walk_min: number;
+    ride_min: number;
     other_min: number;
     km: number;
     avg_hr: number | null;
@@ -387,11 +462,13 @@ export interface WorkoutDef {
   name: string;
   description: string;
   steps: WorkoutStep[];
+  sport: Sport;
 }
 
 export interface PlanData {
   days: PlanDay[];
   workouts: WorkoutDef[];
+  sport: SportStatus;
 }
 
 export interface PushResult {
@@ -661,6 +738,7 @@ const ERROR_CODES = [
   'session_dead',
   'no_mfa_pending',
   'network',
+  'no_ride_zones',
 ] as const;
 type ErrorCode = (typeof ERROR_CODES)[number];
 const isErrorCode = (c: string): c is ErrorCode => (ERROR_CODES as readonly string[]).includes(c);
@@ -775,6 +853,10 @@ export const api = {
   planGet: () => call<PlanData>('plan_get'),
   planPushGarmin: () => call<PushResult>('plan_push_garmin'),
 
+  sportGet: () => call<SportStatus>('sport_get'),
+  /** Sets the primary Sport; `replacePlan` swaps the days after today for the new Sport's base plan. */
+  sportSet: (sport: Sport, replacePlan: boolean) => call<SportChanged>('sport_set', { sport, replace_plan: replacePlan }),
+
   screeningStatus: () => call<ScreeningStatus>('screening_status'),
   /** `newSymptom`: reached through "report a new symptom" (ends the Clearance). */
   screeningSubmit: (answers: ScreeningAnswers, newSymptom = false) =>
@@ -839,6 +921,8 @@ const DEV_LANG_KEY = 'pulse.dev.uiLanguage';
 interface MockState {
   onboarding: OnboardingStatus;
   profile: Profile | null;
+  /** Absent in sessions saved before Sports existed. */
+  sport?: Sport;
   sync: SyncStatus;
 }
 
@@ -891,6 +975,21 @@ const DEFAULT_PROFILE: Profile = {
   hr_zones: { easy: [115, 128], talk_test_break: 135, very_hard: 150, stop_alert: 150 },
   alert_high: 133,
 };
+
+/** Browser-dev stand-in for `pulse_core::sport::status`. */
+function mockSportStatus(s: MockState): SportStatus {
+  const p = s.profile ?? DEFAULT_PROFILE;
+  const run: SportZones = { easy_low: p.hr_zones.easy[0], easy_high: p.hr_zones.easy[1], alert_high: p.alert_high, stop: p.hr_zones.stop_alert };
+  const r = p.ride_zones;
+  const ride: SportZones | null = !r
+    ? null
+    : r.same_as_run
+      ? run
+      : r.easy && r.alert_high && r.stop_alert && r.source?.test && r.source.date
+        ? { easy_low: r.easy[0], easy_high: r.easy[1], alert_high: r.alert_high, stop: r.stop_alert }
+        : null;
+  return { primary: s.sport ?? 'run', chosen: s.sport != null, run_zones: run, ride_zones: ride };
+}
 
 function startMockSync(): SyncStart {
   const s = mockState();
@@ -952,6 +1051,15 @@ async function devFallback(cmd: string, args: Record<string, unknown>): Promise<
       saveMock();
       devBus.emit('data://changed', { source: 'profile' } satisfies DataChanged);
       return {};
+    case 'sport_get':
+      return mockSportStatus(s);
+    case 'sport_set': {
+      const sport = args.sport as Sport;
+      if (sport === 'ride' && args.replace_plan && !mockSportStatus(s).ride_zones) throw new ApiError('no_ride_zones', 'no ride HR zones in the profile');
+      s.sport = sport;
+      saveMock();
+      return { status: mockSportStatus(s), plan_replaced: false, plan_seeded: false } satisfies SportChanged;
+    }
     case 'sync_now':
       return startMockSync();
     case 'sync_status':

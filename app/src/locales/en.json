@@ -93,15 +93,20 @@
       "strength": "Strength",
       "run": "Easy",
       "long": "Long",
-      "test": "Test"
+      "test": "Test",
+      "ride": "Ride",
+      "long_ride": "Long Ride",
+      "ride_test": "Ride Test"
     },
     "lapKind": {
       "warmup": "Warm-up",
       "run": "Run",
       "walk": "Walk",
+      "ride": "Ride",
       "cooldown": "Cool-down",
       "other": "Other"
     },
+    "rideHr": "Ride Easy",
     "sync": {
       "lastUpdate": "Last updated",
       "statusError": "Couldn't load status",
@@ -130,9 +135,9 @@
     },
     "week": {
       "aria": "This week",
-      "label": "This week · planned runs",
-      "ofRuns": "/ {{n}} runs",
-      "noRuns": "No runs planned this week",
+      "label": "This week · planned sessions",
+      "ofRuns": "/ {{n}} sessions",
+      "noRuns": "No runs or rides planned this week",
       "runKm": "Run km",
       "streakUnit": "in a row"
     },
@@ -156,7 +161,7 @@
     },
     "workout": {
       "latest": "Latest workout",
-      "empty": "No runs or walks yet",
+      "empty": "No runs, rides or walks yet",
       "select": "Choose workout",
       "time": "Time",
       "distance": "Distance",
@@ -164,6 +169,10 @@
       "overCap": "{{n}} laps over cap",
       "underCap": "All under cap {{cap}}",
       "legendAvg": "Run laps with HR avg over {{cap}}",
+      "legendAvgRide": "Ride laps with HR avg over {{cap}}",
+      "rideSummary": "Ride laps {{laps}} · avg {{speed}} km/h",
+      "rideNoZones": "No lap check yet: add ride HR zones in Settings → Profile",
+      "rideAppleOnly": "Apple Health rides count as exercise minutes only (no lap check)",
       "yellow": "yellow",
       "legendMax": "HR max over {{max}}",
       "red": "red",
@@ -256,13 +265,17 @@
       "strength": "Strength",
       "run": "Easy",
       "long": "Long",
-      "test": "Test"
+      "test": "Test",
+      "ride": "Ride",
+      "long_ride": "Long Ride",
+      "ride_test": "Ride Test"
     },
     "step": {
       "warmup": "Warm-up",
       "cooldown": "Cool-down",
       "interval": "Run",
-      "recovery": "Walk"
+      "recovery": "Walk",
+      "ride": "Ride"
     },
     "library": {
       "title": "Workouts in the plan",
@@ -276,6 +289,12 @@
     "subtitle": "Easy = HR 115–128 (you can talk in sentences) · above 150, or HR out of step with effort → stop, walk, take an ECG · no Garmin Coach",
     "weekRange": "{{from}} to {{to}}",
     "pastWeeks": "Past weeks ({{n}})",
+    "ride": {
+      "needsZones": "No Ride plan yet: a Ride plan needs your ride HR zones (from a test with your doctor, or the doctor's OK to use your running values). Add them under Profile.",
+      "openProfile": "Open Profile",
+      "subtitle": "Ride Easy = HR {{low}}–{{high}} · above {{stop}} → stop pedalling, take an ECG · values to review with your doctor",
+      "edgeNote": "Garmin Edge has no heart-rate sensor: wear a chest strap or a watch that broadcasts HR, or Ride HR alerts won't work."
+    },
     "push": {
       "loginFirst": "Sign in to Garmin to send",
       "sending": "Sending…",
@@ -303,16 +322,19 @@
       "dob": "DOB {{date}}",
       "medications": "Medications: {{list}}",
       "zones": "Personal HR zones (talk test, not age formula): easy {{easy}} bpm · talk breaks ≈ {{talk}} · stop alert {{stop}}",
+      "rideSame": "Ride HR zones: the running values, confirmed by the doctor (easy {{easy}} bpm · stop alert {{stop}})",
+      "rideZones": "Ride HR zones: easy {{easy}} bpm · watch alert {{alert}} · stop alert {{stop}}",
       "generated": "Generated {{at}} from device data (Garmin, Apple Watch). Source data is consumer-grade; not a diagnostic record."
     },
     "findings": "Key findings",
     "dose": {
       "title": "Exercise dose · {{min}} min/week average",
-      "totals": "{{sessions}} sessions · {{total}} min total (run {{run}} · walk {{walk}} · other {{other}}) · {{km}} km",
+      "totals": "{{sessions}} sessions · {{total}} min total (run {{run}} · walk {{walk}} · ride {{ride}} · other {{other}}) · {{km}} km",
       "week": "Week",
       "sessions": "Sessions",
       "runMin": "Run min",
       "walkMin": "Walk min",
+      "rideMin": "Ride min",
       "otherMin": "Other min",
       "stepsPerDay": "Steps/day"
     },
@@ -432,7 +454,7 @@
       },
       "removeMed": "Remove medication {{name}}",
       "addMed": "Add medication",
-      "zones": "Heart-rate zones (bpm)",
+      "zones": "Running heart-rate zones (bpm)",
       "zonesHelp": "Set these with your doctor · used by the plan, watch alerts and the doctor report",
       "easyLow": "Easy lower bound",
       "easyHigh": "Easy upper bound",
@@ -443,13 +465,53 @@
       "alertHelp": "Watch vibrates above this",
       "stop": "Stop now",
       "stopHelp": "Stop alert → walk, take an ECG",
+      "source": "Where these values came from (optional for running)",
+      "sourceTest": "Test",
+      "sourceDate": "Date of the test",
+      "sourceMed": "Medication at the time",
+      "sourceMedPlaceholder": "e.g. bisoprolol 2.5 mg, or none",
+      "sourceMedShort": "on {{med}}",
+      "zoneTest": {
+        "talk_test": "Talk test",
+        "exercise_test": "Exercise test",
+        "doctor_set": "Set by the doctor",
+        "other": "Other"
+      },
+      "ride": {
+        "title": "Ride heart-rate zones (bpm)",
+        "help": "Cycling has its own HR cap: a Ride plan is created only with these values",
+        "mode": {
+          "none": "Not set yet",
+          "same": "Doctor confirmed the running values apply",
+          "own": "Own ride values"
+        },
+        "noneHelp": "Without ride zones the app creates no Ride plan",
+        "sameHelp": "The four running values are copied for rides",
+        "stopHelp": "Stop alert → stop pedalling, take an ECG",
+        "sourceHelp": "Where these values came from (test and date required)"
+      },
       "err": {
         "range": "Enter 60–220 bpm",
         "easyHigh": "Must be above the lower bound",
         "alert": "Shouldn't be below the Easy upper bound",
         "stop": "Shouldn't be below the watch alert",
-        "name": "Enter a name"
+        "name": "Enter a name",
+        "test": "Choose the test",
+        "date": "Enter the date"
       }
+    },
+    "sport": {
+      "title": "Sport",
+      "label": "Primary Sport",
+      "help": "The plan is built for one Sport: running or cycling",
+      "run": "Run",
+      "ride": "Ride",
+      "confirmTitle": "Change the primary Sport",
+      "confirm": "Replace the remaining plan days with the {{sport}} base plan? Past days stay as they are.",
+      "replace": "Replace remaining days",
+      "keep": "Keep the current plan",
+      "replaced": "Saved · remaining plan days replaced",
+      "saved": "Saved"
     },
     "import": {
       "title": "Import data",
@@ -1028,6 +1090,7 @@
     "blocked": "Garmin refused the connection. Try again later",
     "session_dead": "Your Garmin session expired. Reconnect in Settings",
     "no_mfa_pending": "No verification code is pending. Sign in again",
-    "network": "Can't reach the network"
+    "network": "Can't reach the network",
+    "no_ride_zones": "A Ride plan needs ride HR zones in your profile first"
   }
 }

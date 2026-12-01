@@ -1,0 +1,56 @@
+[
+  {
+    "activityId": 21000000004,
+    "activityUUID": "00000000-0000-0000-0000-000000000004",
+    "activityName": "Bangkok - AF Base · Ride 45' @HR",
+    "startTimeLocal": "2026-11-21 07:00:00",
+    "startTimeGMT": "2026-11-21 00:00:00",
+    "endTimeGMT": "2026-11-21 00:45:00",
+    "activityType": {
+      "typeId": 10,
+      "typeKey": "road_biking",
+      "parentTypeId": 2,
+      "isHidden": false,
+      "restricted": false,
+      "trimmable": true
+    },
+    "eventType": {
+      "typeId": 9,
+      "typeKey": "uncategorized",
+      "sortOrder": 10
+    },
+    "beginTimestamp": 1795219200000,
+    "sportTypeId": 2,
+    "deviceId": 1000000001,
+    "manufacturer": "GARMIN",
+    "lapCount": 4,
+    "hasSplits": true,
+    "ownerId": 2000002,
+    "ownerDisplayName": "runner-0000",
+    "ownerFullName": "TR",
+    "privacy": {
+      "typeId": 2,
+      "typeKey": "private"
+    },
+    "timeZoneId": 145,
+    "isManualActivity": false,
+    "distance": 16500.0,
+    "duration": 2700.0,
+    "elapsedDuration": 2760.0,
+    "movingDuration": 2680.0,
+    "averageSpeed": 6.11,
+    "maxSpeed": 9.2,
+    "calories": 320.0,
+    "bmrCalories": 60.0,
+    "averageHR": 121.0,
+    "maxHR": 134.0,
+    "averageBikingCadenceInRevPerMinute": 82.0,
+    "maxBikingCadenceInRevPerMinute": 101.0,
+    "avgPower": 118.0,
+    "maxPower": 260.0,
+    "normPower": 125.0,
+    "aerobicTrainingEffect": 2.1,
+    "anaerobicTrainingEffect": 0.0,
+    "activityTrainingLoad": 31.5
+  }
+]

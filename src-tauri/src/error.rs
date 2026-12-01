@@ -80,6 +80,7 @@ impl From<pulse_core::Error> for CmdError {
             pulse_core::Error::Store(e) => e.into(),
             pulse_core::Error::Io(e) => e.into(),
             pulse_core::Error::Invalid(m) => Self::invalid(m),
+            e @ pulse_core::Error::NoRideZones => Self::new("no_ride_zones", e.to_string()),
             e @ (pulse_core::Error::Json(_)
             | pulse_core::Error::Xml(_)
             | pulse_core::Error::Zip(_)) => Self::invalid(e.to_string()),
