@@ -9,7 +9,7 @@ A medical condition the user lists in their profile, such as AF or hypertension.
 _Avoid_: Disease, illness, diagnosis
 
 **HR cap**:
-The upper heart-rate limit the user's doctor sets; every Sport's plan keeps effort under it.
+The upper heart-rate limit the user's doctor sets for one Sport, recorded with how it was set (test, Sport, medication at the time).
 _Avoid_: Max HR, heart-rate limit, ceiling
 
 **Sport**:
