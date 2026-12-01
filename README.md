@@ -80,6 +80,8 @@ can get back to exercising safely, the way I did.
 - ข้อมูลทั้งหมดเก็บในเครื่องนี้เท่านั้น สลับภาษาไทย/อังกฤษได้ที่ ตั้งค่า → การแสดงผล
 - ไม่ใช่อุปกรณ์การแพทย์และไม่ใช่คำแนะนำทางการแพทย์ ปรึกษาแพทย์โรคหัวใจของคุณก่อนเริ่มหรือปรับการซ้อม
 - ติดตั้ง: ดาวน์โหลดไฟล์ DMG จากหน้า Releases (เฉพาะ Mac ชิป Apple Silicon) แอปยังไม่ได้ sign จึงต้องเปิดครั้งแรกด้วยคลิกขวา → Open
+- อุปกรณ์ที่รองรับตอนนี้: **Garmin** และ **Apple Watch** เพราะเป็นอุปกรณ์ที่ผมใช้เอง ยินดีรองรับทุกยี่ห้อ
+  แต่ต้องส่งอุปกรณ์มาให้ผมทดสอบ ติดต่อ [chanon@ngernthongdee.co.th](mailto:chanon@ngernthongdee.co.th)
 
 ### ตั้งค่าบัญชีและคีย์
 
@@ -111,6 +113,15 @@ can get back to exercising safely, the way I did.
   4. ในแอป ไปที่ ตั้งค่า → AI coach (OpenRouter) วางคีย์ แล้วกด Check & save key
   5. อ่านว่าข้อมูลอะไรจะถูกส่งไป แล้วติ๊กยินยอม (ก่อนติ๊ก จะยังไม่มีข้อมูลถูกส่งออกไป)
   6. เลือกโมเดลได้ (ค่าเริ่มต้น `anthropic/claude-haiku-4.5`) แล้วกด Test connection
+
+**3. นำเข้าข้อมูล Apple Watch (ทำเองด้วยมือ)**
+
+อยู่ที่ ตั้งค่า → นำเข้าข้อมูล → Apple Health export ในแอปมีขั้นตอนเขียนไว้ให้ทำตามด้วย
+
+1. บน iPhone เปิดแอปสุขภาพ (Health) → แตะรูปโปรไฟล์มุมขวาบน → ส่งออกข้อมูลสุขภาพทั้งหมด → ส่งออก (อาจใช้เวลาหลายนาที)
+2. ส่งไฟล์ `export.zip` มาที่ Mac ผ่าน AirDrop หรือบันทึกลงแอปไฟล์ (iCloud Drive) แล้วเปิดจาก Mac
+3. ในแอป Pulse Run กด เลือกไฟล์… แล้วเลือก `export.zip` ไม่ต้องแตกไฟล์
+4. นำเข้าซ้ำได้ทุกเมื่อ ข้อมูลวันเดิมจะถูกอัปเดต ไม่ซ้ำซ้อน การซิงก์อัตโนมัติจาก iPhone จะตามมาภายหลัง
 
 ## Medical disclaimer
 
@@ -337,7 +348,10 @@ Apple Watch data reaches Pulse Run through a **manual import** of the Health app
    **Export All Health Data**. This creates `export.zip` (it can take a while).
 2. Send `export.zip` to the Mac, for example with AirDrop or the Files app.
 3. In Pulse Run, open **Settings → Import data → Apple Health export**, click **Choose file…**
-   and select `export.zip` (an `export.xml` from an unzipped export also works).
+   and select `export.zip` (an `export.xml` from an unzipped export also works). The same steps
+   are listed in the app next to the button.
+
+![Apple Health import in Settings](docs/screenshots/apple-import.png)
 
 What is imported:
 
@@ -357,6 +371,19 @@ Apple's sleep duration with Garmin's sleep score.
 
 **Coming soon:** automatic sync from the iPhone (a companion app) has not been released yet. Until
 then, repeat the export and import whenever you want fresh Apple data.
+
+## Supported devices
+
+Pulse Run focuses on **Garmin** watches (synced from Garmin Connect) and **Apple Watch** (via the
+Apple Health export), because those are the devices I use and can test every day.
+
+Other brands (Polar, Coros, Suunto, Huawei, Samsung, Fitbit, Wahoo and others) are welcome. To add
+one I need the device itself to develop and test against its real data, so please send me one.
+Contact: [chanon@ngernthongdee.co.th](mailto:chanon@ngernthongdee.co.th)
+
+อุปกรณ์ที่รองรับตอนนี้คือ Garmin และ Apple Watch เพราะเป็นอุปกรณ์ที่ผมใช้เองทุกวัน ยินดีรองรับทุกยี่ห้อ
+แต่ต้องส่งอุปกรณ์มาให้ผมพัฒนาและทดสอบกับข้อมูลจริง ติดต่อได้ที่
+[chanon@ngernthongdee.co.th](mailto:chanon@ngernthongdee.co.th)
 
 ## Privacy and security
 

@@ -96,8 +96,8 @@ function countsText(c: ImportCounts): string {
   return parts.length ? parts.join(' · ') : i18n.t('settings.import.nothingNew');
 }
 
-function ImportRow({ icon, title, help, extensions, run }: {
-  icon: React.ReactNode; title: string; help: string; extensions: string[]; run: (path: string) => Promise<ImportCounts>;
+function ImportRow({ icon, title, help, steps, extensions, run }: {
+  icon: React.ReactNode; title: string; help: string; steps?: string[]; extensions: string[]; run: (path: string) => Promise<ImportCounts>;
 }) {
   const { t } = useTranslation();
   const [path, setPath] = useState<string | null>(null);
@@ -113,6 +113,11 @@ function ImportRow({ icon, title, help, extensions, run }: {
       <div style={{ minWidth: 0, flex: 1 }}>
         <div className="field-label" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>{icon}{title}</div>
         <div className="field-help">{help}</div>
+        {steps && (
+          <ol className="field-help" style={{ margin: '6px 0 0', paddingLeft: 20, display: 'flex', flexDirection: 'column', gap: 4 }}>
+            {steps.map((s) => <li key={s}>{s}</li>)}
+          </ol>
+        )}
         {path && <div className="field-help" style={{ wordBreak: 'break-all' }}>{path}</div>}
         <div aria-live="polite">
           {job.isPending && <span className="muted">{t('settings.import.running')}</span>}
@@ -138,6 +143,12 @@ function ImportSection() {
         icon={<FileHeart size={16} aria-hidden />}
         title="Apple Health export"
         help={t('settings.import.appleHelp')}
+        steps={[
+          t('settings.import.appleStep1'),
+          t('settings.import.appleStep2'),
+          t('settings.import.appleStep3'),
+          t('settings.import.appleStep4'),
+        ]}
         extensions={['zip', 'xml']}
         run={api.importAppleExport}
       />
