@@ -1,11 +1,12 @@
-# Builds Pulse Run for macOS (Apple Silicon + Intel), Windows and Linux when a version tag
-# (v*) is pushed, and attaches the installers to that tag's GitHub release.
-# Builds are unsigned.
+# Builds Pulse Run for macOS (Apple Silicon + Intel), Windows and Linux. A version tag (v*)
+# attaches the installers to that tag's GitHub release; a manual run (workflow_dispatch)
+# only builds and keeps the bundles as workflow artifacts. Builds are unsigned.
 name: Release
 
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -65,8 +66,16 @@ jobs:
         with:
           tauriScript: npx -y @tauri-apps/cli@^2
           args: --target ${{ matrix.target }} ${{ matrix.bundles }}
-          tagName: ${{ github.ref_name }}
+          tagName: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '' }}
           releaseName: Pulse Run ${{ github.ref_name }}
           releaseBody: See the README for install and setup steps. Windows and Linux builds are experimental and untested on real hardware.
           releaseDraft: false
           prerelease: false
+
+      - name: Keep bundles (manual runs)
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: bundles-${{ matrix.target }}
+          path: target/${{ matrix.target }}/release/bundle/
+          retention-days: 7
