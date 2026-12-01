@@ -44,6 +44,33 @@ can get back to exercising safely, the way I did.
 - ไม่ใช่อุปกรณ์การแพทย์และไม่ใช่คำแนะนำทางการแพทย์ ปรึกษาแพทย์โรคหัวใจของคุณก่อนเริ่มหรือปรับการซ้อม
 - ติดตั้ง: ดาวน์โหลดไฟล์ DMG จากหน้า Releases (เฉพาะ Mac ชิป Apple Silicon) แอปยังไม่ได้ sign จึงต้องเปิดครั้งแรกด้วยคลิกขวา → Open
 
+### ตั้งค่าบัญชีและคีย์
+
+**1. Garmin Connect** (ตอนเปิดแอปครั้งแรก หรือ ตั้งค่า → Garmin → Connect)
+
+- **แบบอีเมล + รหัสผ่าน (แนะนำ)**: ใช้บัญชีเดียวกับแอป Garmin Connect บนมือถือ
+  ถ้าเปิดยืนยันตัวตน 2 ขั้น Garmin จะส่งรหัส 6 หลักมาทางอีเมล ให้กรอกในช่อง Verification code (MFA)
+  แอปไม่เก็บรหัสผ่าน เก็บแค่ token ไว้ในเครื่อง แบบนี้จำเป็นถ้าจะส่ง workout เข้านาฬิกา
+- **แบบ Personal API key (อ่านอย่างเดียว)**: ล็อกอิน Garmin Connect บนเว็บ แล้วเข้า
+  [connect.garmin.com/app/settings/personalApiToken](https://connect.garmin.com/app/settings/personalApiToken)
+  สร้าง token แล้วคัดลอกมาวางในแอป ดึงได้แค่ข้อมูลรายวัน, HRV, การนอน, Body Battery
+  ส่ง workout เข้านาฬิกาไม่ได้
+- ระวัง: ถ้าล็อกอินผิดหลายครั้ง Garmin จะล็อกบัญชีชั่วคราว
+
+**2. AI โค้ช ผ่าน OpenRouter (ไม่บังคับ)**
+
+- แอปรับ**เฉพาะคีย์ของ OpenRouter** เท่านั้น ใช้ subscription ของ ChatGPT, Claude, Gemini
+  หรือคีย์ที่ได้จาก OpenAI, Anthropic, Google โดยตรงไม่ได้
+  OpenRouter เป็นตัวกลางที่ใช้คีย์เดียวเรียกโมเดลได้หลายเจ้า
+- **ถ้าไม่มีคีย์ จะคุยกับ AI ไม่ได้** (ไม่มีรีวิวรายสัปดาห์, ถามโค้ช, ให้ AI ปรับแผน) แต่ส่วนอื่นของแอปใช้ได้ครบ
+- วิธีตั้งค่า:
+  1. สมัครที่ [openrouter.ai](https://openrouter.ai) แล้วเติมเครดิต (จ่ายตามการใช้งาน ทุกคำตอบในแอปบอกค่าใช้จ่ายโดยประมาณ)
+  2. แนะนำให้เปิด Zero Data Retention ที่ [openrouter.ai/settings/privacy](https://openrouter.ai/settings/privacy)
+  3. สร้างคีย์ที่ [openrouter.ai/keys](https://openrouter.ai/keys) (ตั้งวงเงินสูงสุดของคีย์ได้) คีย์จะขึ้นต้นด้วย `sk-or-v1-`
+  4. ในแอป ไปที่ ตั้งค่า → AI coach (OpenRouter) วางคีย์ แล้วกด Check & save key
+  5. อ่านว่าข้อมูลอะไรจะถูกส่งไป แล้วติ๊กยินยอม (ก่อนติ๊ก จะยังไม่มีข้อมูลถูกส่งออกไป)
+  6. เลือกโมเดลได้ (ค่าเริ่มต้น `anthropic/claude-haiku-4.5`) แล้วกด Test connection
+
 ## Medical disclaimer
 
 Pulse Run is **not a medical device** and does **not** give medical advice. It shows data from
@@ -102,32 +129,93 @@ it from source (see [Build from source](#build-from-source)).
 
 ## Getting started
 
-On first launch a setup wizard runs in four steps. You can switch the language (ไทย / English) at
-the top of the wizard; the choice also applies to the tray menu, notifications and AI replies.
-The first launch follows your system language (Thai if your system is Thai, otherwise English).
+On first launch a setup wizard runs in four steps: **Connect Garmin → Profile → Training plan →
+First sync**. You can switch the language (ไทย / English) at the top of the wizard; the choice
+also applies to the tray menu, notifications and AI replies. Everything can be changed later in
+**Settings**.
 
-1. **Connect Garmin.** Pick one method (you can add the other later in Settings → Garmin):
-   - **Email + password**: needed to send workouts to the watch, and for Training Readiness,
-     activities, laps and running dynamics. If your account uses two-step verification, enter
-     the 6-digit code Garmin sends you. Your password is not stored; only a token is saved on this
-     Mac.
-   - **Personal API key**: create one in Garmin Connect → Settings → Personal API Token and paste
-     it. It is **read-only**: it can read daily summaries, HRV, sleep and Body Battery, but it
-     cannot read Training Readiness or activities and **cannot send workouts**.
+### What you need
 
-   Garmin locks sign-in after a few failed attempts, so sign in once and let the app keep the
-   token. You can skip this step and connect later.
-2. **Profile.** Name, date of birth, medical conditions, regular medications and your heart-rate
-   zones (Easy lower and upper bound, talk-test break, watch alert, stop alert). These drive the
-   plan, the watch alerts and the doctor report. The defaults are examples; set them with your
-   doctor.
-3. **Training plan.** A preview of the AF Base plan. If you signed in with email you can send the
-   workouts to Garmin now, or later from the Plan page.
-4. **First sync.** Pulls your Garmin history. It can take a few minutes; you can open the app and
-   let it continue in the background.
+| Account / key | Where to get it | Needed for | Without it |
+|---|---|---|---|
+| Garmin Connect account (email + password) | The account you use in the Garmin Connect app | Syncing everything, **sending workouts to the watch** | No Garmin data; plan can't go to the watch |
+| Garmin Personal API key (optional alternative) | [connect.garmin.com/app/settings/personalApiToken](https://connect.garmin.com/app/settings/personalApiToken) | Read-only daily data | — |
+| OpenRouter API key (optional) | [openrouter.ai/keys](https://openrouter.ai/keys), paid with OpenRouter credits | **AI coach**: weekly review, Ask, Adjust plan | **You cannot talk to the AI**; the rest of the app works |
 
-Everything can be changed later in **Settings**: Garmin connection (connect, reconnect,
-disconnect), Profile, Import data, Display (language and theme) and the AI coach.
+### Step 1: Connect Garmin
+
+In the wizard (or later **Settings → Garmin → Connect**) choose one method.
+
+**A. Email + password (recommended).** Required to send workouts to the watch, and for Training
+Readiness, activities, laps and running dynamics.
+
+1. Choose the **Email + password** tab.
+2. Enter your **Garmin email** and **Password** (the same login as the Garmin Connect app) and click
+   **Sign in**.
+3. If your account has two-step verification, Garmin sends a 6-digit code by email (or use your
+   authenticator app). Enter it under **Verification code (MFA)** and click **Verify**.
+4. The status shows **Signed in with email**. Your password is not stored; only a token is saved on
+   this Mac (`garmin_tokens.json`, readable only by your user).
+
+Garmin locks sign-in for a while after several failed attempts. Sign in once and let the app keep
+the token; if Garmin later asks you to sign in again, use **Settings → Garmin → Reconnect**.
+
+**B. Personal API key (read-only).** For daily summaries, HRV, sleep and Body Battery only. It
+cannot read Training Readiness or activities and **cannot send workouts**.
+
+1. In a browser, sign in to Garmin Connect and open
+   [Settings → Personal API Token](https://connect.garmin.com/app/settings/personalApiToken)
+   (the app has an **Open Personal API Token page** button).
+2. Create a token and copy it. Garmin sets its validity (30–365 days).
+3. In Pulse Run choose the **Personal API key** tab, paste it and click **Save key**.
+
+You can use both: add the email sign-in later in Settings and the status shows
+**API key + email sign-in**. You can also skip this step and connect later.
+
+### Step 2: Profile
+
+Name, date of birth, medical conditions, regular medications and your heart-rate zones (Easy lower
+and upper bound, talk-test break, watch alert, stop alert). These drive the plan, the watch alerts
+and the doctor report. The defaults are examples; set them with your doctor. Nothing here leaves
+your Mac unless you turn on the AI coach and allow it (see below).
+
+### Step 3: Training plan
+
+A preview of the 30-day AF Base plan, starting on the next Saturday. If you signed in with email you
+can **Send to Garmin** now, or later from the Plan page.
+
+### Step 4: First sync
+
+Pulls 120 days of activities and 60 days of daily data from Garmin. It can take a few minutes; you
+can open the app and let it continue in the background. After that the app syncs on launch and
+every 2 hours.
+
+### Step 5 (optional): Set up the AI coach with OpenRouter
+
+The AI coach runs through [OpenRouter](https://openrouter.ai), a service that gives one API key
+access to many AI models (Anthropic Claude, OpenAI, Google Gemini and others). **Pulse Run only
+accepts an OpenRouter key.** A ChatGPT, Claude or Gemini subscription, or a key from OpenAI,
+Anthropic or Google directly, does **not** work. Without an OpenRouter key the AI cards show
+**Set up AI coach** and you cannot chat with the AI; every other feature works.
+
+1. Create an account at [openrouter.ai](https://openrouter.ai).
+2. Buy credits in your OpenRouter account (the coach is pay-per-use; each answer in the app shows
+   an estimated cost).
+3. Recommended: turn on Zero Data Retention for your account at
+   [openrouter.ai/settings/privacy](https://openrouter.ai/settings/privacy). The app also requests
+   ZDR on every call.
+4. Create a key at [openrouter.ai/keys](https://openrouter.ai/keys). You can set a credit limit on
+   the key to cap spending. Copy it (it starts with `sk-or-v1-`).
+5. In Pulse Run open **Settings → AI coach (OpenRouter)**, paste the key into
+   **OpenRouter API key** and click **Check & save key**. The app checks the key and shows
+   **Key works** with the limit left.
+6. Read **Before you enable: what gets sent to OpenRouter** and tick
+   **Allow sending summary data to AI**. Nothing is sent until you do.
+7. Optionally pick a **Model** (only models with a Zero Data Retention endpoint are listed, with
+   their price per million tokens; the default is `anthropic/claude-haiku-4.5`) and click
+   **Test connection**.
+
+**Remove key** in the same section deletes the key from this Mac.
 
 ## Using Pulse Run
 
@@ -171,14 +259,8 @@ visit, and blank fields for clinician notes.
 
 ### AI coach (optional)
 
-Set it up in **Settings → AI coach (OpenRouter)**:
-
-1. Create a key at [openrouter.ai/keys](https://openrouter.ai/keys), paste it and click
-   **Check & save key**. Costs come from your OpenRouter credits; each answer shows an estimate.
-2. Read what will be sent and tick **Allow sending summary data to AI**. Nothing is sent until you
-   do.
-3. Optionally choose a model (only models with a Zero Data Retention endpoint are listed; the
-   default is `anthropic/claude-haiku-4.5`) and click **Test connection**.
+Needs an OpenRouter key; see
+[Step 5: Set up the AI coach](#step-5-optional-set-up-the-ai-coach-with-openrouter).
 
 Then use the **AI weekly review** card on the Today page (one review per day is kept, so it does
 not cost again) and **Ask the coach**:
