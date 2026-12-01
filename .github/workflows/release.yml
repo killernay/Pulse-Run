@@ -24,7 +24,8 @@ jobs:
           - os: windows-latest
             target: x86_64-pc-windows-msvc
           # AppImage is skipped: its bundler downloads a GStreamer plugin whose hash check fails.
-          - os: ubuntu-22.04
+          # 24.04: the prebuilt static ONNX Runtime (OCR) needs glibc 2.38+ and GCC 13's libstdc++.
+          - os: ubuntu-24.04
             target: x86_64-unknown-linux-gnu
             bundles: --bundles deb,rpm
     runs-on: ${{ matrix.os }}
@@ -35,7 +36,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
 
       # BoringSSL (Garmin sign-in TLS) needs NASM on Windows.
       - name: NASM

@@ -247,7 +247,7 @@ WebView2 runtime, which Windows 10/11 normally already has; the installer adds i
 - **Debian/Ubuntu**: `sudo apt install ./Pulse*.deb`
 - **Fedora/openSUSE**: `sudo dnf install ./Pulse*.rpm`
 
-It needs WebKitGTK 4.1 (Ubuntu 22.04 or newer). The tray icon needs an AppIndicator-capable panel;
+It needs Ubuntu 24.04 or newer (or another distribution with glibc 2.39+ and WebKitGTK 4.1). The tray icon needs an AppIndicator-capable panel;
 on GNOME install the AppIndicator extension.
 
 On Windows and Linux, closing the window keeps the app running in the system tray, like on macOS.
@@ -521,7 +521,7 @@ Prerequisites:
 
 - macOS, Windows or Linux. Releases are built for all three by GitHub Actions
   (`.github/workflows/release.yml`) when a `v*` tag is pushed.
-- Linux: `libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf` (Debian/Ubuntu names).
+- Linux (Ubuntu 24.04+): `libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf` (Debian/Ubuntu names).
 - Windows: Visual Studio Build Tools (C++), CMake, NASM and LLVM (BoringSSL is compiled for the
   Garmin sign-in).
 - Rust stable, 1.88 or newer (the workspace uses edition 2024 and let-chains):
