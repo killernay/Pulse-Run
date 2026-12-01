@@ -1,0 +1,318 @@
+<!doctype html>
+<!-- PROTOTYPE, throwaway. Lives on branch prototype/screening only. Never merge into main. -->
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prototype: Screening ก่อนสร้างแผนแรก (Pulse Run)</title>
+<style>
+  :root { --bg:#0E0F11; --surface:#16181C; --surface-2:#1D2025; --border:#2A2E35; --text:#F2F3F5; --muted:#9AA1AC;
+          --brand:#FF5A1F; --good:#2BB673; --warn:#E0A100; --bad:#E5484D; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.55 "IBM Plex Sans Thai", "Sukhumvit Set", system-ui, sans-serif; }
+  main { max-width:1180px; margin:0 auto; padding:28px 24px 60px; }
+  h1 { font-size:24px; margin:0 0 4px; } h2 { font-size:17px; margin:0 0 10px; } h3 { font-size:14px; margin:14px 0 6px; color:var(--muted); font-weight:600; }
+  p { margin:6px 0; } .muted { color:var(--muted); font-size:13px; }
+  .badge { display:inline-block; font-size:12px; padding:2px 8px; border-radius:999px; border:1px solid var(--border); color:var(--muted); }
+  .grid { display:grid; grid-template-columns: 1fr 1fr; gap:16px; margin-top:16px; }
+  .card { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:16px 18px; }
+  .row { display:flex; flex-wrap:wrap; gap:8px; }
+  button { font:inherit; font-size:14px; color:var(--text); background:var(--surface-2); border:1px solid var(--border); border-radius:8px; padding:7px 12px; cursor:pointer; }
+  button:hover { border-color:var(--muted); }
+  button.on { border-color:var(--brand); color:var(--brand); }
+  button.step { width:100%; text-align:left; }
+  button.step.done { opacity:.45; } button.step.next { border-color:var(--brand); }
+  dl { display:grid; grid-template-columns: 170px 1fr; gap:6px 12px; margin:0; }
+  dt { color:var(--muted); font-size:13px; } dd { margin:0; }
+  .changed { background: rgba(255,90,31,.14); border-radius:4px; padding:0 4px; }
+  .outcome { border-left:4px solid var(--border); padding:10px 12px; border-radius:8px; background:var(--surface-2); margin:10px 0; }
+  .outcome.ok { border-color:var(--good); } .outcome.warn { border-color:var(--warn); } .outcome.stop { border-color:var(--bad); }
+  .tabs { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px; }
+  .report { font-size:13px; background:#fff; color:#111; border-radius:8px; padding:10px 12px; }
+  ol { margin:6px 0; padding-left:20px; }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <span class="badge">PROTOTYPE · ทิ้งได้ · ไม่ใช่ของจริงในแอป</span>
+  <h1>Screening ก่อนสร้างแผนแรก</h1>
+  <p class="muted">คำถามที่ต้องการคำตอบ: ใช้ตรรกะของ ACSM 2015 (ออกกำลังสม่ำเสมอไหม / มีโรคหัวใจ เบาหวาน ไตไหม / มีอาการไหม / อยากออกหนักแค่ไหน)
+    แล้ว Pulse Run ควรให้ผลกี่แบบ แต่ละแบบให้สร้างแผนได้หรือไม่ ต้องทำ Screening ซ้ำเมื่อไหร่ และคนที่เป็น AF ที่ใจสั่นเป็นประจำแต่อาการคงที่ ควรถูกนับว่า "มีอาการ" หรือไม่
+    ลองกดปุ่มตามสถานการณ์ด้านล่าง หรือกดเล่นเองด้านขวา แล้วดูว่าผลออกมาสมเหตุสมผลไหม</p>
+
+  <div class="grid">
+    <section class="card">
+      <h2>สถานะตอนนี้</h2>
+      <div id="state"></div>
+      <h3>สิ่งที่แอปจะทำต่อ</h3>
+      <div id="outcome"></div>
+      <h3>ส่วนที่จะไปอยู่ในรายงานหมอ</h3>
+      <div id="report" class="report"></div>
+    </section>
+
+    <section class="card">
+      <h2>กดเล่นเอง</h2>
+      <h3>1. ใน 3 เดือนที่ผ่านมา ออกกำลังกายอย่างน้อย 30 นาที ระดับปานกลาง 3 วันต่อสัปดาห์ไหม</h3>
+      <div class="row" id="q-active"></div>
+      <h3>2. หมอเคยบอกว่าคุณเป็นโรคเหล่านี้ไหม</h3>
+      <div class="row" id="q-conditions"></div>
+      <h3>3. ช่วงนี้มีอาการเหล่านี้ไหม (ตอนพักหรือตอนออกแรง)</h3>
+      <div class="row" id="q-symptoms"></div>
+      <h3>4. อยากออกกำลังหนักแค่ไหน</h3>
+      <div class="row" id="q-intensity"></div>
+      <h3>เหตุการณ์</h3>
+      <div class="row" id="q-events"></div>
+      <h3>นโยบายเรื่องใจสั่นของคนที่เป็น AF (ต้องตัดสิน)</h3>
+      <div class="row" id="q-policy"></div>
+      <p class="muted" id="policy-note"></p>
+    </section>
+  </div>
+
+  <section class="card" style="margin-top:16px">
+    <h2>สถานการณ์ตัวอย่าง</h2>
+    <div class="tabs" id="tabs"></div>
+    <p id="scenario-desc"></p>
+    <div id="steps" style="display:grid; gap:6px; max-width:560px"></div>
+  </section>
+</main>
+
+<script>
+// ---------------------------------------------------------------------------------
+// Pure screening module (liftable). No DOM in here.
+// ACSM 2015 pre-participation logic (Riebe et al., MSSE 2015), Pulse Run wording.
+// ---------------------------------------------------------------------------------
+const Screening = (() => {
+  const CONDITIONS = { heart: "โรคหัวใจ / หลอดเลือด (รวม AF)", diabetes: "เบาหวาน", kidney: "โรคไต" };
+  const SYMPTOMS = {
+    chest: "เจ็บ แน่น หรือปวดร้าวที่หน้าอก คอ กราม แขน",
+    breath: "หอบเหนื่อยตอนพัก หรือตอนออกแรงเล็กน้อย",
+    dizzy: "เวียนหัว หน้ามืด หรือเป็นลม",
+    palpNew: "ใจสั่นแบบใหม่ หรือแย่ลงกว่าเดิม",
+    palpKnownAf: "ใจสั่นจาก AF แบบเดิมที่หมอรู้แล้ว อาการคงที่",
+    ankle: "ข้อเท้าบวม",
+    fatigue: "เหนื่อยผิดปกติกับกิจวัตรเดิม",
+  };
+  const INTENSITY = { light: "เบา", moderate: "ปานกลาง (แผนของ Pulse Run)", vigorous: "หนัก" };
+  const CLEARANCE_VALID_MONTHS = 12;
+
+  const initial = () => ({
+    active: null, conditions: [], symptoms: [], intensity: "moderate",
+    policy: "strict",          // "strict" = ACSM as written; "knownAfStable" = known stable AF palpitations need a clearance on file
+    clearance: null,           // { month } when a doctor's OK was recorded
+    month: 0,                  // simulated months since first screening
+    screenedAt: null,          // month of the last completed screening
+    symptomsChangedSinceClearance: false,
+  });
+
+  // A doctor's OK counts for 12 months, unless a new or worse symptom appeared after it.
+  function clearanceValid(s) {
+    return !!s.clearance && s.month - s.clearance.month < CLEARANCE_VALID_MONTHS && !s.symptomsChangedSinceClearance;
+  }
+
+  // A doctor's OK given at or after the latest Screening (needed when that Screening reported symptoms).
+  function clearanceFresh(s) {
+    return clearanceValid(s) && s.screenedAt !== null && s.clearance.month >= s.screenedAt;
+  }
+
+  // Which symptoms count as "signs or symptoms" for the ACSM decision.
+  // Policy A counts everything (ACSM as written). Policy B skips known, stable AF palpitations
+  // when a doctor's OK from the last 12 months is on file.
+  function countedSymptoms(s) {
+    return s.symptoms.filter(k => k !== "palpKnownAf" || s.policy === "strict" || !clearanceValid(s));
+  }
+
+  // ACSM branch → required clearance for the desired intensity.
+  // Returns { level: "none" | "beforeVigorous" | "beforeAny" | "stopAndSee", reason }
+  function acsmRequirement(s) {
+    const disease = s.conditions.length > 0;
+    const symptoms = countedSymptoms(s).length > 0;
+    if (s.active === null) return { level: "unknown", reason: "ยังไม่ได้ตอบข้อ 1" };
+    if (s.active) {
+      if (symptoms) return { level: "stopAndSee", reason: "ออกกำลังอยู่แล้วแต่มีอาการ: หยุดและพบหมอก่อนออกกำลังทุกระดับ" };
+      if (disease) return { level: "beforeVigorous", reason: "ออกกำลังสม่ำเสมอ มีโรคแต่ไม่มีอาการ: ระดับปานกลางทำต่อได้ ต้องให้หมออนุญาตก่อนออกหนัก" };
+      return { level: "none", reason: "ออกกำลังสม่ำเสมอ ไม่มีโรค ไม่มีอาการ: ไม่ต้องให้หมออนุญาต" };
+    }
+    if (symptoms) return { level: "beforeAny", reason: "ยังไม่ได้ออกกำลังสม่ำเสมอและมีอาการ: ให้หมออนุญาตก่อนเริ่ม" };
+    if (disease) return { level: "beforeAny", reason: "ยังไม่ได้ออกกำลังสม่ำเสมอและมีโรค: ให้หมออนุญาตก่อนเริ่ม" };
+    return { level: "none", reason: "ไม่มีโรค ไม่มีอาการ: เริ่มเบาถึงปานกลางได้ ค่อย ๆ เพิ่ม" };
+  }
+
+  // What Pulse Run does with it.
+  function decide(s) {
+    const req = acsmRequirement(s);
+    const cleared = clearanceValid(s);
+    const symptomDriven = countedSymptoms(s).length > 0;
+    const clearedForThis = symptomDriven ? clearanceFresh(s) : cleared;
+    const due = s.screenedAt === null || s.month - s.screenedAt >= CLEARANCE_VALID_MONTHS;
+    let tone, headline, planAllowed, maxIntensity;
+    if (req.level === "unknown") {
+      return { tone: "warn", headline: "ยังตอบไม่ครบ", planAllowed: false, maxIntensity: null, req, cleared, rescreenDue: due };
+    }
+    if (req.level === "stopAndSee" && !clearedForThis) {
+      tone = "stop"; headline = "หยุดออกกำลังกาย และพบแพทย์ก่อน"; planAllowed = false; maxIntensity = null;
+    } else if (req.level === "beforeAny" && !clearedForThis) {
+      tone = "stop"; headline = "พบแพทย์และขอ HR cap ก่อนเริ่ม ยังสร้างแผนไม่ได้"; planAllowed = false; maxIntensity = null;
+    } else if (req.level === "beforeVigorous" && !clearedForThis) {
+      tone = "warn"; headline = s.intensity === "vigorous" ? "ออกหนักไม่ได้จนกว่าหมออนุญาต ใช้แผนระดับปานกลางแทน" : "สร้างแผนระดับปานกลางได้";
+      planAllowed = true; maxIntensity = "moderate";
+    } else {
+      tone = "ok"; headline = cleared && req.level !== "none" ? "หมออนุญาตแล้ว สร้างแผนได้" : "สร้างแผนได้";
+      planAllowed = true; maxIntensity = s.intensity;
+    }
+    // No plan until the Screening has been submitted at least once; show what the result would be.
+    if (s.screenedAt === null) return { tone: "warn", headline: "ผลที่จะได้: " + headline + " (ยังไม่ได้ส่งคำตอบ)", planAllowed: false, maxIntensity: null, req, cleared, rescreenDue: due };
+    return { tone, headline, planAllowed, maxIntensity, req, cleared, rescreenDue: due };
+  }
+
+  function reduce(s, a) {
+    switch (a.type) {
+      case "reset": return initial();
+      case "setActive": return { ...s, active: a.value };
+      case "toggleCondition": return { ...s, conditions: toggle(s.conditions, a.key) };
+      case "toggleSymptom": {
+        const symptoms = toggle(s.symptoms, a.key);
+        const added = symptoms.length > s.symptoms.length;
+        // Ticking the known, stable AF palpitation is not a change in health; any other new symptom is.
+        const changed = added && a.key !== "palpKnownAf" && !!s.clearance;
+        return { ...s, symptoms, symptomsChangedSinceClearance: s.symptomsChangedSinceClearance || changed };
+      }
+      case "setIntensity": return { ...s, intensity: a.value };
+      case "setPolicy": return { ...s, policy: a.value };
+      case "finishScreening": return { ...s, screenedAt: s.month };
+      case "recordClearance": return { ...s, clearance: { month: s.month }, symptomsChangedSinceClearance: false };
+      case "advanceMonths": return { ...s, month: s.month + a.n };
+      default: return s;
+    }
+  }
+  const toggle = (arr, k) => arr.includes(k) ? arr.filter(x => x !== k) : [...arr, k];
+
+  return { CONDITIONS, SYMPTOMS, INTENSITY, initial, reduce, decide, countedSymptoms };
+})();
+
+// ---------------------------------------------------------------------------------
+// Throwaway page shell
+// ---------------------------------------------------------------------------------
+let state = Screening.initial();
+let prevView = {};
+const $ = id => document.getElementById(id);
+
+function dispatch(action) { state = Screening.reduce(state, action); render(); }
+
+function view(s) {
+  const d = Screening.decide(s);
+  const counted = Screening.countedSymptoms(s);
+  return {
+    "ออกกำลังสม่ำเสมอ": s.active === null ? "ยังไม่ตอบ" : s.active ? "ใช่" : "ไม่ใช่",
+    "โรคที่หมอบอก": s.conditions.map(k => Screening.CONDITIONS[k]).join(", ") || "ไม่มี",
+    "อาการที่ติ๊ก": s.symptoms.map(k => Screening.SYMPTOMS[k]).join(" · ") || "ไม่มี",
+    "อาการที่นับในการตัดสิน": counted.length ? counted.length + " ข้อ" : "ไม่มี",
+    "อยากออกหนักแค่ไหน": Screening.INTENSITY[s.intensity],
+    "หมออนุญาต": s.clearance ? `บันทึกเมื่อเดือนที่ ${s.clearance.month}` + (d.cleared ? " (ยังใช้ได้)" : " (หมดอายุ หรืออาการเปลี่ยน)") : "ยังไม่มี",
+    "เวลาที่ผ่านไป": `เดือนที่ ${s.month}`,
+    "ทำ Screening ล่าสุด": s.screenedAt === null ? "ยังไม่ได้ทำ" : `เดือนที่ ${s.screenedAt}` + (d.rescreenDue ? " · ถึงเวลาทำใหม่" : ""),
+    "สร้างแผนได้ไหม": d.planAllowed ? "ได้" : "ไม่ได้",
+    "ระดับที่แผนสร้างได้สูงสุด": d.maxIntensity ? Screening.INTENSITY[d.maxIntensity] : "—",
+  };
+}
+
+function render() {
+  const v = view(state);
+  $("state").innerHTML = "<dl>" + Object.entries(v).map(([k, val]) =>
+    `<dt>${k}</dt><dd><span class="${prevView[k] !== undefined && prevView[k] !== val ? "changed" : ""}">${val}</span></dd>`).join("") + "</dl>";
+  prevView = v;
+
+  const d = Screening.decide(state);
+  const next = d.planAllowed
+    ? `แอปสร้างแผนให้ได้ (ระดับ${Screening.INTENSITY[d.maxIntensity] ? " " + Screening.INTENSITY[d.maxIntensity] : ""}) โดยใช้ HR cap ที่ผู้ใช้กรอกจากหมอ`
+    : d.req.level === "unknown" ? "ยังไปขั้นต่อไปไม่ได้ ต้องตอบคำถามให้ครบ"
+    : "แอปไม่สร้างแผน แสดงปุ่ม \"หมออนุญาตแล้ว\" ให้กดเมื่อพบหมอและได้ HR cap แล้ว";
+  $("outcome").innerHTML = `<div class="outcome ${d.tone}"><b>${d.headline}</b><p class="muted">${d.req.reason}</p><p>${next}</p>` +
+    (d.rescreenDue && state.screenedAt !== null ? `<p><b>ถึงเวลาทำ Screening ใหม่</b> (ครบ 12 เดือน)</p>` : "") + `</div>`;
+
+  $("report").innerHTML = state.screenedAt === null ? "<i>ยังไม่มี: ผู้ใช้ยังไม่ทำ Screening</i>" :
+    `<b>Pre-exercise screening</b> (ACSM 2015 logic, self-reported) · month ${state.screenedAt}<br>
+     Regular exercise: ${state.active ? "yes" : "no"} · Known disease: ${state.conditions.join(", ") || "none"} ·
+     Symptoms: ${state.symptoms.join(", ") || "none"}<br>
+     Result: ${d.req.level} · Doctor clearance on file: ${state.clearance ? "month " + state.clearance.month + (d.cleared ? "" : " (expired/changed)") : "none"}`;
+
+  btns("q-active", [["ใช่", state.active === true, { type: "setActive", value: true }], ["ไม่ใช่", state.active === false, { type: "setActive", value: false }]]);
+  btns("q-conditions", Object.entries(Screening.CONDITIONS).map(([k, l]) => [l, state.conditions.includes(k), { type: "toggleCondition", key: k }]));
+  btns("q-symptoms", Object.entries(Screening.SYMPTOMS).map(([k, l]) => [l, state.symptoms.includes(k), { type: "toggleSymptom", key: k }]));
+  btns("q-intensity", Object.entries(Screening.INTENSITY).map(([k, l]) => [l, state.intensity === k, { type: "setIntensity", value: k }]));
+  btns("q-events", [
+    ["ส่งคำตอบ Screening", false, { type: "finishScreening" }],
+    ["หมออนุญาตแล้ว (บันทึกวันนี้)", false, { type: "recordClearance" }],
+    ["ผ่านไป 6 เดือน", false, { type: "advanceMonths", n: 6 }],
+    ["เริ่มใหม่", false, { type: "reset" }],
+  ]);
+  btns("q-policy", [
+    ["A: ตาม ACSM ตรง ๆ (ใจสั่นทุกแบบ = มีอาการ)", state.policy === "strict", { type: "setPolicy", value: "strict" }],
+    ["B: ใจสั่นจาก AF เดิมที่คงที่ ไม่นับ ถ้ามีหมออนุญาตใน 12 เดือน", state.policy === "knownAfStable", { type: "setPolicy", value: "knownAfStable" }],
+  ]);
+  $("policy-note").textContent = state.policy === "strict"
+    ? "A: คนที่เป็น AF และใจสั่นเป็นประจำ จะได้ผล 'พบแพทย์ก่อน' ทุกครั้งที่ทำ Screening แม้หมออนุญาตแล้ว"
+    : "B: ถ้ามีหมออนุญาตภายใน 12 เดือน ใจสั่นแบบเดิมไม่นับ แต่ใจสั่นแบบใหม่หรือแย่ลงยังนับเสมอ (ข้อนี้ไม่ได้อยู่ใน ACSM ต้องให้แพทย์ช่วยดู)";
+}
+
+function btns(id, list) {
+  $(id).innerHTML = "";
+  for (const [label, on, action] of list) {
+    const b = document.createElement("button");
+    b.textContent = label; if (on) b.className = "on";
+    b.onclick = () => dispatch(action);
+    $(id).appendChild(b);
+  }
+}
+
+// Guided scenarios
+const scenarios = [
+  { name: "คนสุขภาพดี", desc: "ออกกำลังกายสม่ำเสมอ ไม่มีโรค ไม่มีอาการ ดูว่าผ่านโดยไม่ต้องพบหมอ",
+    steps: [["ตอบข้อ 1: ใช่", { type: "setActive", value: true }], ["ส่งคำตอบ", { type: "finishScreening" }]] },
+  { name: "AF ยังไม่ได้ออกกำลัง", desc: "เป็น AF และยังไม่ได้ออกกำลังกายสม่ำเสมอ ควรได้ผล 'พบแพทย์ก่อน' และสร้างแผนได้หลังหมออนุญาตเท่านั้น",
+    steps: [["ตอบข้อ 1: ไม่ใช่", { type: "setActive", value: false }], ["ติ๊กโรคหัวใจ (AF)", { type: "toggleCondition", key: "heart" }],
+            ["ส่งคำตอบ", { type: "finishScreening" }], ["ไปพบหมอ: หมออนุญาตแล้ว", { type: "recordClearance" }]] },
+  { name: "AF ออกกำลังอยู่ อยากออกหนัก", desc: "เป็น AF ออกกำลังสม่ำเสมอ ไม่มีอาการ ระดับปานกลางได้เลย แต่ถ้าเลือกออกหนัก ต้องให้หมออนุญาตก่อน",
+    steps: [["ตอบข้อ 1: ใช่", { type: "setActive", value: true }], ["ติ๊กโรคหัวใจ (AF)", { type: "toggleCondition", key: "heart" }],
+            ["เลือกออกหนัก", { type: "setIntensity", value: "vigorous" }], ["ส่งคำตอบ", { type: "finishScreening" }],
+            ["หมออนุญาตแล้ว", { type: "recordClearance" }]] },
+  { name: "AF ใจสั่นเดิม (นโยบาย A กับ B)", desc: "จุดที่ต้องตัดสิน: คนที่เป็น AF ใจสั่นเป็นประจำแบบเดิม หมอรู้แล้ว ภายใต้นโยบาย A ทุกครั้งที่ทำ Screening ใหม่ต้องไปพบหมออีกรอบ ส่วนนโยบาย B ใช้หมออนุญาตที่ได้ภายใน 12 เดือนต่อได้ ดูผลหลังขั้นที่ 8 แล้วกดขั้นที่ 9 เพื่อเทียบ",
+    steps: [["ตั้งนโยบาย A", { type: "setPolicy", value: "strict" }], ["ตอบข้อ 1: ใช่", { type: "setActive", value: true }],
+            ["ติ๊กโรคหัวใจ (AF)", { type: "toggleCondition", key: "heart" }],
+            ["ติ๊กใจสั่นจาก AF แบบเดิม", { type: "toggleSymptom", key: "palpKnownAf" }], ["ส่งคำตอบ", { type: "finishScreening" }],
+            ["ไปพบหมอ: หมออนุญาตแล้ว", { type: "recordClearance" }],
+            ["ผ่านไป 6 เดือน", { type: "advanceMonths", n: 6 }], ["ทำ Screening ใหม่ ส่งคำตอบอีกครั้ง (ดูผลแบบ A)", { type: "finishScreening" }],
+            ["เปลี่ยนเป็นนโยบาย B (ดูผลแบบ B)", { type: "setPolicy", value: "knownAfStable" }]] },
+  { name: "ผ่านไป 1 ปี", desc: "หมออนุญาตแล้วและสร้างแผนได้ แต่หมออนุญาตมีอายุ 12 เดือน ดูว่าเมื่อครบปี แอปจะขอให้ทำ Screening ใหม่และพบหมออีกครั้ง",
+    steps: [["ตอบข้อ 1: ไม่ใช่", { type: "setActive", value: false }], ["ติ๊กเบาหวาน", { type: "toggleCondition", key: "diabetes" }],
+            ["หมออนุญาตแล้ว", { type: "recordClearance" }], ["ส่งคำตอบ", { type: "finishScreening" }],
+            ["ผ่านไป 6 เดือน", { type: "advanceMonths", n: 6 }], ["ผ่านไปอีก 6 เดือน", { type: "advanceMonths", n: 6 }]] },
+  { name: "เจ็บหน้าอกครั้งใหม่", desc: "ออกกำลังอยู่แล้วและหมออนุญาต แต่มีอาการเจ็บหน้าอกครั้งใหม่ แอปต้องสั่งหยุดและไม่ยอมสร้างแผน แม้หมอเคยอนุญาตแล้ว เพราะอาการเปลี่ยน",
+    steps: [["ตอบข้อ 1: ใช่", { type: "setActive", value: true }], ["ติ๊กโรคหัวใจ", { type: "toggleCondition", key: "heart" }],
+            ["หมออนุญาตแล้ว", { type: "recordClearance" }], ["ส่งคำตอบ", { type: "finishScreening" }],
+            ["มีอาการใหม่: เจ็บหน้าอก", { type: "toggleSymptom", key: "chest" }]] },
+];
+
+let active = 0, stepIdx = 0;
+function renderScenario() {
+  $("tabs").innerHTML = "";
+  scenarios.forEach((sc, i) => {
+    const b = document.createElement("button"); b.textContent = sc.name; if (i === active) b.className = "on";
+    b.onclick = () => { active = i; startScenario(); }; $("tabs").appendChild(b);
+  });
+  const sc = scenarios[active];
+  $("scenario-desc").textContent = sc.desc;
+  $("steps").innerHTML = "";
+  sc.steps.forEach(([label, action], i) => {
+    const b = document.createElement("button");
+    b.className = "step" + (i < stepIdx ? " done" : i === stepIdx ? " next" : "");
+    b.textContent = `${i + 1}. ${label}`;
+    b.onclick = () => { dispatch(action); stepIdx = i + 1; renderScenario(); };
+    $("steps").appendChild(b);
+  });
+}
+function startScenario() { state = Screening.initial(); prevView = {}; stepIdx = 0; render(); renderScenario(); }
+startScenario();
+</script>
+</body>
+</html>
