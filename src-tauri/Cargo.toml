@@ -8,6 +8,8 @@ description = "Pulse Run desktop app (Tauri 2)"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
+# Downloads and stages the bundled OCR models and native libraries (build.rs).
+assets = { path = "../crates/assets" }
 
 [dependencies]
 garmin = { path = "../crates/garmin" }
@@ -15,6 +17,7 @@ store = { path = "../crates/store" }
 core = { path = "../crates/core" }
 sync = { path = "../crates/sync" }
 ai = { path = "../crates/ai" }
+labscan = { path = "../crates/labscan" }
 tauri = { version = "2", features = ["tray-icon", "image-png"] }
 tauri-plugin-notification = "2"
 tauri-plugin-dialog = "2"
@@ -23,3 +26,4 @@ serde.workspace = true
 serde_json.workspace = true
 chrono.workspace = true
 tokio.workspace = true
+base64.workspace = true

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/garmin", "crates/store", "crates/core", "crates/sync", "crates/ai", "src-tauri"]
+members = ["crates/garmin", "crates/store", "crates/core", "crates/sync", "crates/ai", "crates/assets", "crates/labscan", "src-tauri"]
 
 [workspace.package]
 edition = "2024"
@@ -22,3 +22,26 @@ wreq = "=6.0.0-rc.31"
 wreq-util = "=3.0.0-rc.14"
 wiremock = "0.6"
 tempfile = "3"
+
+# Image decoding and the OCR pipeline are far too slow unoptimized; this keeps `cargo test`
+# and `cargo tauri dev` usable when reading a report.
+[profile.dev.package.oar-ocr]
+opt-level = 3
+[profile.dev.package.oar-ocr-core]
+opt-level = 3
+[profile.dev.package.image]
+opt-level = 3
+[profile.dev.package.imageproc]
+opt-level = 3
+[profile.dev.package.ndarray]
+opt-level = 3
+[profile.dev.package.nalgebra]
+opt-level = 3
+[profile.dev.package.zune-jpeg]
+opt-level = 3
+[profile.dev.package.png]
+opt-level = 3
+[profile.dev.package.fdeflate]
+opt-level = 3
+[profile.dev.package.sha2]
+opt-level = 3

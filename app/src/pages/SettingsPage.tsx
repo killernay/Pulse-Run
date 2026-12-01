@@ -12,6 +12,7 @@ import { localToday } from '../components/TrainingTab';
 import { CardHeader } from '../components/exercise/shared';
 import { useTheme } from '../theme/theme';
 import { AiSettingsSection } from '../features/ai/AiSettingsSection';
+import { LabReportImport } from '../features/labs/LabReportImport';
 import i18n from '../i18n';
 import { fmtDate, fmtNum } from '../i18n/format';
 import { LanguageSelect } from '../i18n/LanguageSelect';
@@ -243,6 +244,7 @@ function ImportSection() {
         extensions={['zip', 'xml']}
         run={api.importAppleExport}
       />
+      <LabReportImport />
       <ImportRow
         icon={<FlaskConical size={16} aria-hidden />}
         title={t('settings.import.labsTitle')}

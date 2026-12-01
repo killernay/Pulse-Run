@@ -30,3 +30,63 @@ distributed under the MIT License:
 
 Garmin and Garmin Connect are trademarks of Garmin Ltd. This project is not
 affiliated with or endorsed by Garmin.
+
+-------------------------------------------------------------------------------
+
+Check-up report reading bundles the following third-party components.
+
+OpenThai2.2-OCR-Text (iApp Technology), the OCR models in the app's ocr/ resource
+directory (det.onnx, rec.onnx, rec2.onnx, judge9.onnx, rec_dict.txt), from
+https://huggingface.co/iapp/OpenThai2.2-OCR-Text-20261127 (revision
+81237a7e44cee9588ca31bea0f0abdf0653adcb1). Licensed under the Apache License,
+Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Their NOTICE (also shipped
+as ocr/NOTICE):
+
+  OpenThai2.0-OCR-Text (iApp Technology)
+
+  This model includes or is derived from the following Apache-2.0 licensed work:
+
+    PP-OCRv6_tiny_det, PP-OCRv6_tiny_rec, th_PP-OCRv5_mobile_rec (character list)
+    Copyright (c) PaddlePaddle Authors
+    https://huggingface.co/PaddlePaddle
+    Licensed under the Apache License, Version 2.0: http://www.apache.org/licenses/LICENSE-2.0
+
+  det.onnx is PP-OCRv6_tiny_det as distributed. rec.onnx is a fine-tune of
+  PP-OCRv6_tiny_rec with a replaced Thai classifier, trained by iApp.
+
+  judge9.onnx (2.2.1) was trained from scratch by iApp and is Apache-2.0.
+
+The OCR pipeline uses oar-ocr (https://github.com/GreatV/oar-ocr), Copyright (c) Wang Xin,
+licensed under the Apache License, Version 2.0.
+
+ONNX Runtime (https://onnxruntime.ai), linked into the app (or, on Intel Macs, shipped as
+native/libonnxruntime.dylib), Copyright (c) Microsoft Corporation, distributed under the
+MIT License (the same terms as the MIT License text above). The `ort` bindings are
+Copyright (c) 2023-2026 pyke.io and (c) 2020 Nicolas Bigaouette, MIT License.
+
+PDFium (https://pdfium.googlesource.com/pdfium/), shipped as the native/ pdfium library
+built by https://github.com/bblanchon/pdfium-binaries (packaging Copyright 2014-2025
+Benoit Blanchon, MIT License). PDFium is Copyright 2014 The PDFium Authors and is
+distributed under the following license:
+
+  Redistribution and use in source and binary forms, with or without modification, are
+  permitted provided that the following conditions are met:
+
+     * Redistributions of source code must retain the above copyright notice, this list
+       of conditions and the following disclaimer.
+     * Redistributions in binary form must reproduce the above copyright notice, this
+       list of conditions and the following disclaimer in the documentation and/or other
+       materials provided with the distribution.
+     * Neither the name of Google Inc. nor the names of its contributors may be used to
+       endorse or promote products derived from this software without specific prior
+       written permission.
+
+  THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY
+  EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF
+  MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL
+  THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+  SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
+  PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+  INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT,
+  STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF
+  THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.

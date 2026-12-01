@@ -17,7 +17,7 @@ use crate::state::{AppState, SyncStatus, utc_iso};
 use crate::{recovery, sync_task, tray};
 
 /// `sync_log.source` of lab imports.
-const LABS_SOURCE: &str = "labs";
+pub(crate) const LABS_SOURCE: &str = "labs";
 
 pub(crate) fn today() -> NaiveDate {
     Local::now().date_naive()
@@ -404,7 +404,7 @@ pub async fn plan_push_garmin(
 
 // ------------------------------------------------------------------ imports
 
-fn log_import(s: &Store, source: &str, result: &CmdResult<Value>) -> store::Result<()> {
+pub(crate) fn log_import(s: &Store, source: &str, result: &CmdResult<Value>) -> store::Result<()> {
     let (ok, message, counts) = match result {
         Ok(c) => (true, "import ok".to_owned(), c.clone()),
         Err(e) => (false, e.message.clone(), Value::Null),

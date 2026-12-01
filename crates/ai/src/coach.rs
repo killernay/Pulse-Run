@@ -141,7 +141,7 @@ fn truncate(s: &str) -> String {
 
 /// The answer without a surrounding markdown code fence (```` ```json … ``` ````), which
 /// some OpenAI-compatible models add around JSON.
-fn unfenced(text: &str) -> &str {
+pub(crate) fn unfenced(text: &str) -> &str {
     let t = text.trim();
     let Some(inner) = t.strip_prefix("```").and_then(|s| s.strip_suffix("```")) else {
         return t;
@@ -201,7 +201,7 @@ pub async fn weekly_review(
     })
 }
 
-fn bad_output(out: &ChatOutput) -> Error {
+pub(crate) fn bad_output(out: &ChatOutput) -> Error {
     Error::BadOutput(match out.finish_reason.as_deref() {
         Some("length") => "answer cut off at max_tokens".into(),
         _ => "answer is not the requested JSON".into(),

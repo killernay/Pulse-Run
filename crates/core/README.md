@@ -64,6 +64,7 @@ Rules:
 ### `labs`
 
 - **`parse` and `import`:** read the check-up JSON format documented in `labs.rs`. The display order of each panel's results is stored in `lab_result.ord`.
+- **`import_reviewed`:** saves the rows the user confirmed after a check-up report upload (or typed into the manual form) through `import`, so they land in the same tables. `key_for` maps a name or suggested key onto `KNOWN_TESTS` (the keys the doctor report reads, e.g. `hb`, `mcv`, `tsh`, `creatinine`) or a `snake_case` key; a key repeated in one report gets `_2`, `_3`….
 - **`lab_summary`** returns the latest panel. Each result has an `H` or `L` flag and its previous value. Tests measured more than once also get their full history.
 
 ### `doctor`

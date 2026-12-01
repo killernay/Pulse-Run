@@ -15,12 +15,15 @@
 //!   test.
 //! - [`settings`]: AI settings, the weekly-review cache and the model-list cache in `store`.
 //! - [`keyfile`]: each provider's key in its own mode-0600 file in the app data dir.
+//! - [`lab_report`]: lab values from a check-up report's header-stripped text (structured
+//!   output); the only flow that sends lab results, and only after the user sees the text.
 
 pub mod client;
 pub mod coach;
 pub mod context;
 pub mod guard;
 pub mod keyfile;
+pub mod lab_report;
 pub mod models;
 pub mod prompts;
 pub mod proposal;

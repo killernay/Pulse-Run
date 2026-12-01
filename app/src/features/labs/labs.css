@@ -1,0 +1,134 @@
+/* Check-up report upload (Settings → Import data). */
+
+.lab-upload {
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 8px;
+}
+
+.lab-choose,
+.lab-review {
+  margin-top: 8px;
+}
+
+.lab-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0;
+}
+
+/* Report image (or local text) on the left, the table on the right. */
+.lab-review {
+  display: grid;
+  grid-template-columns: minmax(220px, 0.8fr) minmax(0, 1.6fr);
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 1100px) {
+  .lab-review {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.lab-review-main {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.lab-page {
+  margin: 0;
+  position: sticky;
+  top: 12px;
+}
+.lab-page-frame {
+  position: relative;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: #fff;
+}
+.lab-page-frame img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.lab-highlight {
+  position: absolute;
+  margin: -3px;
+  padding: 3px;
+  box-sizing: content-box;
+  background: var(--brand-soft);
+  outline: 2px solid var(--brand);
+  border-radius: 3px;
+  pointer-events: none;
+}
+.lab-pages {
+  display: flex;
+  gap: 4px;
+  margin-top: 6px;
+}
+.lab-pages [aria-pressed='true'] {
+  font-weight: 700;
+}
+
+.lab-panel-fields {
+  display: grid;
+  grid-template-columns: minmax(150px, 200px) minmax(160px, 1fr);
+  gap: 12px;
+}
+
+.lab-table td {
+  vertical-align: middle;
+}
+.lab-table .form-input {
+  padding: 4px 6px;
+  min-width: 0;
+}
+.lab-table .lab-num {
+  width: 72px;
+  text-align: right;
+}
+.lab-table .lab-unit {
+  width: 96px;
+}
+.lab-row-uncertain td {
+  background: var(--warn-soft);
+}
+.lab-status {
+  white-space: normal;
+}
+.lab-reason {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.lab-sent summary {
+  cursor: pointer;
+  font-size: 13px;
+}
+.lab-sent pre,
+.lab-local-text textarea {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 6px 0 0;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  font-size: 12px;
+  white-space: pre-wrap;
+  tab-size: 4;
+  max-height: 320px;
+  overflow: auto;
+}
+.lab-local-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}

@@ -116,7 +116,7 @@ async fn client(state: &AppState, s: &AiSettings) -> CmdResult<AiClient> {
 }
 
 /// Settings and UI language, for any AI call that sends data.
-async fn ready(state: &AppState) -> CmdResult<(AiClient, AiSettings, Lang)> {
+pub(crate) async fn ready(state: &AppState) -> CmdResult<(AiClient, AiSettings, Lang)> {
     let (s, lang) = blocking(state, |st| Ok((AiSettings::load(st)?, Lang::load(st)))).await?;
     let client = client(state, &s).await?;
     if !s.consent {

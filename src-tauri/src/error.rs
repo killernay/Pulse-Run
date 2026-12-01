@@ -128,6 +128,19 @@ impl From<ai::Error> for CmdError {
     }
 }
 
+impl From<labscan::Error> for CmdError {
+    fn from(e: labscan::Error) -> Self {
+        let code = match &e {
+            labscan::Error::Unsupported(_) => "lab_unsupported",
+            labscan::Error::Io(_) => "io",
+            labscan::Error::Image(_) => "lab_image",
+            labscan::Error::Pdf(_) => "lab_pdf",
+            labscan::Error::Ocr(_) => "lab_ocr",
+        };
+        Self::new(code, e.to_string())
+    }
+}
+
 impl From<std::io::Error> for CmdError {
     fn from(e: std::io::Error) -> Self {
         Self::new("io", e.to_string())

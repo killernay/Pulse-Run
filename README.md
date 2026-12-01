@@ -196,6 +196,12 @@ medical conditions into account, instead of being one generic program for health
   workouts. Automatic sync from the iPhone is not released yet.
 - **Lab results import**: a JSON file of check-up results (Settings → Import data), shown in the
   doctor report.
+- **Check-up report upload**: a photo (JPEG, PNG; HEIC on macOS) or PDF of a check-up report is
+  read on your computer (the PDF's text, or bundled Thai/English OCR for photos and scans). With
+  the AI coach set up, only the results table (name, HN, VN, hospital, address, phone and birth
+  date lines removed on the device; **Show what will be sent to AI** shows exactly that text) is
+  sent to extract the values; without AI you type them into a form beside the text read locally.
+  You confirm every value, and each one the AI is unsure of, before it is saved.
 - Thai and English UI, dark and light themes.
 
 ## Install
@@ -486,7 +492,9 @@ Contact: [chanon@ngernthongdee.co.th](mailto:chanon@ngernthongdee.co.th)
   and sleep for the last 7 days; a summary of your last 3 runs and weekly exercise minutes; your
   plan for the next 7 days and your HR zones; and the questions you type. It never sends your name,
   birth date, condition or medication names, lab results, ECG results, GPS location or activity
-  names. With **Share general health context** turned on (off by default), it also sends three
+  names. The one exception is **Check-up report upload**: when you press **Read the values with
+  AI**, the results table of that report (without its header) is sent once to extract the values.
+  With **Share general health context** turned on (off by default), it also sends three
   yes/no flags: AF, beta blocker, anticoagulant. Every request asks OpenRouter for Zero Data
   Retention; you can also turn ZDR on for your account at
   [openrouter.ai/settings/privacy](https://openrouter.ai/settings/privacy).
@@ -562,7 +570,9 @@ Other useful commands:
 | `crates/store` | Local SQLite storage (bundled SQLite, migrations, typed queries) |
 | `crates/core` | Domain logic with no network calls: training plan and Garmin workout payloads, Today dashboard, doctor report, labs, Health data parsing (library name `pulse_core`) |
 | `crates/sync` | Garmin JSON to store rows, incremental and backfill sync, pushing the plan to the Garmin calendar |
-| `crates/ai` | Optional OpenRouter coach: context builder, safety guard, prompts, proposal validation, key file |
+| `crates/ai` | Optional OpenRouter coach: context builder, safety guard, prompts, proposal validation, key file, lab-report value extraction |
+| `crates/labscan` | Reads check-up reports on the device: PDF text (PDFium), Thai PUA tone-mark repair, OpenThai OCR on ONNX Runtime, header stripping before AI |
+| `crates/assets` | Pinned, checksummed downloads of the bundled OCR models and native libraries, staged by `src-tauri/build.rs` |
 | `src-tauri` | Tauri 2 desktop app: commands, background sync scheduler, tray, notifications |
 | `app` | React + Vite UI (TypeScript), Thai and English locales in `app/src/locales` |
 | `docs/DESIGN.md` | Visual identity and language rules |

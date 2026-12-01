@@ -588,6 +588,64 @@ export type SyncStart = { status: 'started' | 'already_running' | 'not_connected
 
 export type ImportCounts = Record<string, number>;
 
+// ── Check-up report upload (crates/labscan, ai::lab_report) ──────────────────
+
+/** One line read from the report; `bbox` is `[x, y, w, h]` as fractions of the page. */
+export interface LabScanLine {
+  page: number;
+  text: string;
+  bbox: [number, number, number, number];
+}
+
+export interface LabKnownTest {
+  key: string;
+  name: string;
+  unit: string;
+}
+
+/** `lab_report_read`: what was read on this device. */
+export interface LabScan {
+  method: 'text_layer' | 'ocr';
+  /** JPEG data URLs. */
+  pages: { image: string; width: number; height: number }[];
+  pages_skipped: number;
+  lines: LabScanLine[];
+  /** Everything read (for copying into the manual form). */
+  text: string;
+  /** Exactly what `lab_report_extract` sends: header lines removed. */
+  ai_text: string;
+  known_tests: LabKnownTest[];
+}
+
+export interface LabExtractedRow {
+  key: string;
+  name: string;
+  value: number | null;
+  unit: string;
+  ref_low: number | null;
+  ref_high: number | null;
+  uncertain: boolean;
+  reason: string;
+}
+
+export interface LabExtraction {
+  collected_on: string | null;
+  rows: LabExtractedRow[];
+  model: string;
+  cost_usd: number | null;
+  tokens: AiTokens | null;
+}
+
+/** A row the user confirmed; `key` may be empty (derived from the name). */
+export interface LabReviewedRow {
+  key: string;
+  name: string;
+  value: number;
+  unit: string;
+  ref_low: number | null;
+  ref_high: number | null;
+}
+
 /** Payload of 'data://changed': which writer changed the store. */
 export interface DataChanged {
   source: 'sync' | 'garmin' | 'profile' | 'plan' | 'apple' | 'labs' | 'screening';
@@ -867,6 +925,15 @@ export const api = {
   importAppleExport: (path: string) => call<ImportCounts>('import_apple_export', { path }),
   importLabs: (path: string) => call<ImportCounts>('import_labs', { path }),
   labSummary: () => call<LabSummary | null>('lab_summary'),
+  /** File extensions `labReportRead` accepts on this platform. */
+  labReportExtensions: () => call<string[]>('lab_report_extensions'),
+  /** Reads a check-up photo or PDF on this device; nothing is sent anywhere. */
+  labReportRead: (path: string) => call<LabScan>('lab_report_read', { path }),
+  /** Sends the header-stripped results text to the configured AI (key + consent required). */
+  labReportExtract: (text: string) => call<LabExtraction>('lab_report_extract', { text }),
+  /** Saves reviewed rows through the lab import (same tables as the JSON import). */
+  labReportSave: (collectedOn: string, source: string, rows: LabReviewedRow[]) =>
+    call<ImportCounts>('lab_report_save', { collected_on: collectedOn, source, rows }),
 
   aiSettingsGet: () => call<AiSettings>('ai_settings_get'),
   aiSettingsSet: (s: AiSettingsInput) => call<AiSettings>('ai_settings_set', { ...s }),
@@ -1017,7 +1084,12 @@ async function devFallback(cmd: string, args: Record<string, unknown>): Promise<
     case 'plan_get':
     case 'recovery':
     case 'lab_summary':
+    case 'lab_report_read':
+    case 'lab_report_extract':
+    case 'lab_report_save':
       return needsApp(cmd);
+    case 'lab_report_extensions':
+      return ['pdf', 'jpg', 'jpeg', 'png'];
     case 'onboarding_status':
       await delay(150);
       return { ...s.onboarding };

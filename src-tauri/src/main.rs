@@ -5,6 +5,7 @@
 mod ai_commands;
 mod commands;
 mod error;
+mod lab_commands;
 mod recovery;
 mod state;
 mod sync_task;
@@ -70,6 +71,10 @@ fn main() {
             commands::import_apple_export,
             commands::import_labs,
             commands::lab_summary,
+            lab_commands::lab_report_extensions,
+            lab_commands::lab_report_read,
+            lab_commands::lab_report_extract,
+            lab_commands::lab_report_save,
             commands::efficiency_tag_set,
             ai_commands::ai_settings_get,
             ai_commands::ai_settings_set,

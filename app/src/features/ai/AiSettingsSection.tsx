@@ -346,7 +346,7 @@ function ConsentNotice({ settings }: { settings: AiSettings }) {
     <div className="notice ai-consent">
       <p id="ai-consent-title" className="field-label">{custom ? t('ai.settings.consentTitleCustom', { host }) : t('ai.settings.consentTitle')}</p>
       <ul>
-        {(['consentSent1', 'consentSent2', 'consentSent3', 'consentSent4'] as const).map((k) => <li key={k}>{t(`ai.settings.${k}`)}</li>)}
+        {(['consentSent1', 'consentSent2', 'consentSent3', 'consentSent4', 'consentSent5'] as const).map((k) => <li key={k}>{t(`ai.settings.${k}`)}</li>)}
       </ul>
       <p>{t('ai.settings.consentNotSent')}</p>
       {custom ? (

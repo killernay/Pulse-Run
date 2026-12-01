@@ -372,3 +372,72 @@ fn doctor_report_counts_ride_minutes_and_checks_rides_against_the_ride_cap() {
     ), "{texts:?}");
     assert_eq!(r.patient.ride_zones.as_ref().unwrap()["stop_alert"], 140);
 }
+
+fn row(key: &str, name: &str, value: f64, unit: &str, lo: Option<f64>, hi: Option<f64>) -> labs::ReviewedRow {
+    labs::ReviewedRow {
+        key: key.into(),
+        name: name.into(),
+        value,
+        unit: unit.into(),
+        ref_low: lo,
+        ref_high: hi,
+    }
+}
+
+#[test]
+fn keys_follow_known_tests() {
+    assert_eq!(labs::key_for("", "ฮีโมโกลบิน (Hemoglobin)"), "hb");
+    assert_eq!(labs::key_for("", "HemOglobin"), "hb");
+    assert_eq!(labs::key_for("ldl_c", "LDL-C"), "ldl");
+    assert_eq!(labs::key_for("", "Potassium (K+)"), "k");
+    assert_eq!(labs::key_for("", "Free T3"), "free_t3");
+    assert_eq!(labs::key_for("vit_d", "Vitamin D"), "vit_d");
+    assert_eq!(labs::key_for("", "  "), "test");
+}
+
+/// A reviewed upload (AI rows or the manual form) lands in the same tables as the JSON
+/// import: the lab summary and the doctor report read it.
+#[test]
+fn reviewed_rows_reach_the_doctor_report() {
+    let s = Store::open_in_memory().unwrap();
+    let rows = [
+        row("hb", "Hemoglobin", 11.6, "g/dL", Some(13.4), Some(16.2)),
+        row("", "MCV", 70.4, "fL", Some(80.0), Some(100.0)),
+        row("", "Creatinine", 0.92, "mg/dL", Some(0.67), Some(1.17)),
+        row("", "TSH", 5.4, "µIU/mL", Some(0.27), Some(4.2)),
+        // The same test twice keeps both rows.
+        row("tsh", "TSH (repeat)", 5.1, "µIU/mL", Some(0.27), Some(4.2)),
+    ];
+    let counts = labs::import_reviewed(&s, "2026-11-16", "Check-up report", &rows).unwrap();
+    assert_eq!((counts.panels, counts.results), (1, 5));
+
+    let sum = lab_summary(&s).unwrap().unwrap();
+    assert_eq!((sum.collected_on.as_str(), sum.source.as_str()), ("2026-11-16", "Check-up report"));
+    let keys: Vec<&str> = sum.results.iter().map(|r| r.key.as_str()).collect();
+    assert_eq!(keys, ["hb", "mcv", "creatinine", "tsh", "tsh_2"]);
+
+    let r = report(&s, d("2026-11-26"), 14).unwrap();
+    let labs = r.lab_results.as_ref().unwrap();
+    assert_eq!(labs.results.len(), 5);
+    let texts: Vec<&str> = r.findings.iter().map(|f| f.text.as_str()).collect();
+    assert!(
+        texts.iter().any(|t| t.starts_with("Hb 11.6 g/dL (ref 13.4–16.2), MCV 70.4 fL")),
+        "{texts:?}"
+    );
+}
+
+#[test]
+fn reviewed_rows_are_validated() {
+    let s = Store::open_in_memory().unwrap();
+    let ok = [row("", "Hemoglobin", 14.2, "g/dL", None, None)];
+    for (date, source, rows) in [
+        ("16/11/2026", "x", &ok[..]),
+        ("2026-11-16", " ", &ok[..]),
+        ("2026-11-16", "x", &[][..]),
+        ("2026-11-16", "x", &[row("", "", 1.0, "", None, None)][..]),
+        ("2026-11-16", "x", &[row("", "Hb", f64::NAN, "", None, None)][..]),
+    ] {
+        assert!(labs::import_reviewed(&s, date, source, rows).is_err(), "{date} {source:?}");
+    }
+    assert!(lab_summary(&s).unwrap().is_none());
+}

@@ -1,0 +1,28 @@
+[package]
+name = "labscan"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Reads check-up reports on the device: PDF text layers (PDFium), OpenThai OCR for photos and scanned pages, and the header stripping that runs before anything is sent to AI"
+
+[dependencies]
+serde.workspace = true
+thiserror.workspace = true
+regex.workspace = true
+tempfile.workspace = true
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "tiff", "bmp"] }
+# OpenThai2.2-OCR-Text pipeline (detector, recognizers, Thai post-processing) on ONNX Runtime.
+oar-ocr = { version = "=0.11.1", default-features = false, features = ["simd"] }
+pdfium-render = { version = "0.9.6", default-features = false, features = ["pdfium_latest", "image_latest", "thread_safe"] }
+
+# ONNX Runtime: statically linked from `ort`'s prebuilt binaries where they exist, loaded at
+# run time from the bundled library on Intel Macs (no prebuilt binaries for that target).
+[target.'cfg(not(all(target_os = "macos", target_arch = "x86_64")))'.dependencies]
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "download-binaries", "tls-rustls"] }
+
+[target.'cfg(all(target_os = "macos", target_arch = "x86_64"))'.dependencies]
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "load-dynamic"] }
+
+[dev-dependencies]
+assets = { path = "../assets" }
