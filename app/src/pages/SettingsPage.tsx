@@ -7,6 +7,7 @@ import { api, errorText, isTauri, pickFile, type GarminConnection, type ImportCo
 import { GarminConnect } from '../components/GarminConnect';
 import { ProfileForm } from '../components/ProfileForm';
 import { CardHeader } from '../components/exercise/shared';
+import { LabUploadPrototype } from './labUpload.prototype';
 import { useTheme } from '../theme/theme';
 import { AiSettingsSection } from '../features/ai/AiSettingsSection';
 import i18n from '../i18n';
@@ -152,6 +153,8 @@ function ImportSection() {
         extensions={['zip', 'xml']}
         run={api.importAppleExport}
       />
+      {/* PROTOTYPE: lab-report upload variants, dev builds only (?variant=A|B|C) */}
+      {!import.meta.env.PROD && <LabUploadPrototype />}
       <ImportRow
         icon={<FlaskConical size={16} aria-hidden />}
         title={t('settings.import.labsTitle')}
