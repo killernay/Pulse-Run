@@ -111,7 +111,7 @@ zones with your doctor in Settings → Profile before you rely on any of them.
 
 ## Install (macOS, Apple Silicon)
 
-1. Download `Pulse Run_0.1.0_aarch64.dmg` from the
+1. Download `Pulse.Run_0.1.0_aarch64.dmg` from the
    [Releases page](https://github.com/killernay/Pulse-Run/releases).
 2. Open the DMG and drag **Pulse Run** to **Applications**.
 3. The app is **not code-signed or notarized**, so macOS blocks the first launch. Use one of:
