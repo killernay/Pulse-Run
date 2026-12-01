@@ -22,8 +22,10 @@ jobs:
             target: x86_64-apple-darwin
           - os: windows-latest
             target: x86_64-pc-windows-msvc
+          # AppImage is skipped: its bundler downloads a GStreamer plugin whose hash check fails.
           - os: ubuntu-22.04
             target: x86_64-unknown-linux-gnu
+            bundles: --bundles deb,rpm
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -62,7 +64,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tauriScript: npx -y @tauri-apps/cli@^2
-          args: --target ${{ matrix.target }}
+          args: --target ${{ matrix.target }} ${{ matrix.bundles }}
           tagName: ${{ github.ref_name }}
           releaseName: Pulse Run ${{ github.ref_name }}
           releaseBody: See the README for install and setup steps. Windows and Linux builds are experimental and untested on real hardware.

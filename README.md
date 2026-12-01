@@ -5,6 +5,26 @@ recovery and readiness, keeps an HR-capped base-building plan, sends the plan's 
 Garmin calendar, and builds a printable report for your doctor. It was built around a safe base
 plan for runners with atrial fibrillation (AF).
 
+## Download
+
+[![Download for Mac (Apple Silicon M1–M4)](https://img.shields.io/badge/Download-Mac%20Apple%20Silicon%20(M1%E2%80%93M4)-FF5A1F?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/killernay/Pulse-Run/releases/download/v0.1.1/Pulse.Run_0.1.1_aarch64.dmg)
+[![Download for Mac (Intel)](https://img.shields.io/badge/Download-Mac%20Intel-555555?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/killernay/Pulse-Run/releases/download/v0.1.1/Pulse.Run_0.1.1_x64.dmg)
+
+[![Download for Windows](https://img.shields.io/badge/Download-Windows%2010%2F11-0078D4?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/killernay/Pulse-Run/releases/download/v0.1.1/Pulse.Run_0.1.1_x64-setup.exe)
+[![Download for Linux (.deb)](https://img.shields.io/badge/Download-Linux%20.deb-E95420?style=for-the-badge&logo=ubuntu&logoColor=white)](https://github.com/killernay/Pulse-Run/releases/download/v0.1.1/Pulse.Run_0.1.1_amd64.deb)
+
+Click the button for your computer; the file downloads straight away. Version 0.1.1 ·
+[all files and older versions](https://github.com/killernay/Pulse-Run/releases)
+
+กดปุ่มตามเครื่องของคุณ ไฟล์จะดาวน์โหลดทันที
+
+- ไม่แน่ใจว่า Mac เป็นรุ่นไหน: กดโลโก้ Apple มุมซ้ายบน → เกี่ยวกับ Mac เครื่องนี้ (About This Mac)
+  ถ้าบรรทัด "ชิป" เขียนว่า Apple M1, M2, M3 หรือ M4 ให้กดปุ่มสีส้ม ถ้าเขียนว่า Intel ให้กดปุ่มสีเทา
+- เปิดครั้งแรกบน Mac จะขึ้นเตือนเพราะแอปยังไม่ได้ sign: ลากแอปไปไว้ใน Applications
+  แล้วคลิกขวาที่แอป → Open → Open ([รายละเอียด](#install))
+- บน Windows ถ้าขึ้น "Windows protected your PC" ให้กด More info → Run anyway
+- ตัว Windows และ Linux เป็นรุ่นทดลอง ยังไม่ได้ทดสอบบนเครื่องจริง
+
 ![Today](docs/screenshots/today.png)
 
 ## Highlights
@@ -180,7 +200,7 @@ code-signed yet.
 | macOS, Apple Silicon (M1 and later) | `…_aarch64.dmg` | Tested daily by the developer |
 | macOS, Intel | `…_x64.dmg` | Built by CI, not tested on hardware |
 | Windows 10/11 (64-bit) | `…_x64-setup.exe` or `…_x64_en-US.msi` | **Experimental**: built by CI, not tested on hardware |
-| Linux (64-bit) | `…_amd64.AppImage`, `…_amd64.deb` or `….x86_64.rpm` | **Experimental**: built by CI, not tested on hardware |
+| Linux (64-bit) | `…_amd64.deb` or `….x86_64.rpm` | **Experimental**: built by CI, not tested on hardware |
 
 ### macOS (11 or later)
 
@@ -203,7 +223,6 @@ WebView2 runtime, which Windows 10/11 normally already has; the installer adds i
 
 ### Linux (experimental)
 
-- **AppImage**: `chmod +x Pulse*.AppImage` and run it.
 - **Debian/Ubuntu**: `sudo apt install ./Pulse*.deb`
 - **Fedora/openSUSE**: `sudo dnf install ./Pulse*.rpm`
 
@@ -456,7 +475,7 @@ Contact: [chanon@ngernthongdee.co.th](mailto:chanon@ngernthongdee.co.th)
    ```
 
 3. Uninstall the app if you also want to remove it (macOS: drag **Pulse Run** from Applications to
-   the Trash; Windows: Settings → Apps; Linux: your package manager, or delete the AppImage).
+   the Trash; Windows: Settings → Apps; Linux: your package manager).
 
 Workouts already sent to Garmin stay in your Garmin account; delete them in Garmin Connect.
 
