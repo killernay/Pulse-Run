@@ -63,6 +63,10 @@ can get back to exercising safely, the way I did.
   หรือคีย์ที่ได้จาก OpenAI, Anthropic, Google โดยตรงไม่ได้
   OpenRouter เป็นตัวกลางที่ใช้คีย์เดียวเรียกโมเดลได้หลายเจ้า
 - **ถ้าไม่มีคีย์ จะคุยกับ AI ไม่ได้** (ไม่มีรีวิวรายสัปดาห์, ถามโค้ช, ให้ AI ปรับแผน) แต่ส่วนอื่นของแอปใช้ได้ครบ
+- ⚠️ **สิ่งที่ AI คิดหรือแนะนำ ไม่ใช่คำปรึกษาหรือคำแนะนำทางการแพทย์** AI ไม่ได้ตรวจร่างกายคุณ อาจผิดพลาดได้
+  ทุกการปรับแผนต้องผ่านการยืนยันของคุณเอง และควรให้แพทย์ที่ดูแลคุณเห็นชอบก่อน
+  เราทำส่วนนี้ขึ้นมาเพราะหวังว่าโปรแกรมซ้อมที่ระบบจัดให้ จะอ้างอิงถึงข้อจำกัดทางกายภาพและโรคประจำตัวของผู้ออกกำลังกายแต่ละคน
+  ไม่ใช่โปรแกรมรวมที่ทำมาสำหรับคนทั่วไป
 - วิธีตั้งค่า:
   1. สมัครที่ [openrouter.ai](https://openrouter.ai) แล้วเติมเครดิต (จ่ายตามการใช้งาน ทุกคำตอบในแอปบอกค่าใช้จ่ายโดยประมาณ)
   2. แนะนำให้เปิด Zero Data Retention ที่ [openrouter.ai/settings/privacy](https://openrouter.ai/settings/privacy)
@@ -78,6 +82,12 @@ consumer wearables, which are not diagnostic. Follow your cardiologist's instruc
 targets and limits in the built-in plan and the default profile (for example Easy 115–128 bpm, a
 watch alert at 133 bpm, "stop, walk, take an ECG" above 150 bpm) are examples only. Set your own
 zones with your doctor in Settings → Profile before you rely on any of them.
+
+**AI output is not medical advice or a medical consultation.** The AI coach has never examined you,
+can be wrong, and does not replace your doctor. Treat every review, answer and proposed plan change
+as a suggestion to discuss with your physician; nothing is applied until you confirm it. The
+reason the AI coach exists is so that the training plan takes each person's physical limits and
+medical conditions into account, instead of being one generic program for healthy runners.
 
 ## Features
 
@@ -198,6 +208,10 @@ accepts an OpenRouter key.** A ChatGPT, Claude or Gemini subscription, or a key 
 Anthropic or Google directly, does **not** work. Without an OpenRouter key the AI cards show
 **Set up AI coach** and you cannot chat with the AI; every other feature works.
 
+> **Warning:** what the AI says is **not medical advice or a medical consultation**. It may be
+> wrong. Check every suggestion with your doctor before you change how you train. The goal is a
+> plan that respects your own physical limits and conditions, not a generic plan for everyone.
+
 1. Create an account at [openrouter.ai](https://openrouter.ai).
 2. Buy credits in your OpenRouter account (the coach is pay-per-use; each answer in the app shows
    an estimated cost).
@@ -275,6 +289,8 @@ not cost again) and **Ask the coach**:
 
 The coach explains and suggests; every safety number (HR caps, readiness gating, plan values)
 comes from the app's own code.
+**The AI's reviews, answers and proposals are not medical advice.** Discuss them with your doctor
+before acting on them.
 
 ## Apple Watch / Apple Health
 
