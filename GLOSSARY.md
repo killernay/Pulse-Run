@@ -31,3 +31,11 @@ _Avoid_: Assessment, triage, PAR-Q
 **Clearance**:
 A doctor's OK to train, recorded with its date; it lasts 12 months and ends early when a new or worse symptom appears.
 _Avoid_: Medical approval, permission, sign-off
+
+**Reference HR**:
+The fixed heart rate at which sessions are compared for fitness, by default the Test heart rate (125 bpm).
+_Avoid_: Target HR, threshold
+
+**Pace at reference HR**:
+The pace a session would reach at the Reference HR, estimated from its run laps; faster means fitter.
+_Avoid_: HR at the same pace, efficiency, HR per speed
