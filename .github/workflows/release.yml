@@ -65,7 +65,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tauriScript: npx -y @tauri-apps/cli@^2
+          # Pinned: CLI 2.13.0 downloads a GStreamer plugin for Linux bundles whose hash check fails.
+          tauriScript: npx -y @tauri-apps/cli@2.12.6
           args: --target ${{ matrix.target }} ${{ matrix.bundles }}
           tagName: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '' }}
           releaseName: Pulse Run ${{ github.ref_name }}
