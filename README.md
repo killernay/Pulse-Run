@@ -20,8 +20,9 @@ Click the button for your computer; the file downloads straight away. Version 0.
 
 - ไม่แน่ใจว่า Mac เป็นรุ่นไหน: กดโลโก้ Apple มุมซ้ายบน → เกี่ยวกับ Mac เครื่องนี้ (About This Mac)
   ถ้าบรรทัด "ชิป" เขียนว่า Apple M1, M2, M3 หรือ M4 ให้กดปุ่มสีส้ม ถ้าเขียนว่า Intel ให้กดปุ่มสีเทา
-- เปิดครั้งแรกบน Mac จะขึ้นเตือนเพราะแอปยังไม่ได้ sign: ลากแอปไปไว้ใน Applications
-  แล้วคลิกขวาที่แอป → Open → Open ([รายละเอียด](#install))
+- เปิดครั้งแรกบน Mac จะขึ้นว่า "Apple could not verify…" เพราะแอปยังไม่ผ่านการรับรองจาก Apple ให้กด **Done**
+  แล้วไปที่ ตั้งค่าระบบ (System Settings) → ความเป็นส่วนตัวและความปลอดภัย (Privacy & Security) → เลื่อนลงไปกด
+  **Open Anyway** ใส่รหัส Mac แล้วกด Open Anyway อีกครั้ง ทำครั้งเดียว ครั้งต่อไปเปิดได้ปกติ ([รายละเอียด](#macos-11-or-later))
 - บน Windows ถ้าขึ้น "Windows protected your PC" ให้กด More info → Run anyway
 - ตัว Windows และ Linux เป็นรุ่นทดลอง ยังไม่ได้ทดสอบบนเครื่องจริง
 
@@ -100,7 +101,7 @@ can get back to exercising safely, the way I did.
 - ข้อมูลทั้งหมดเก็บในเครื่องนี้เท่านั้น สลับภาษาไทย/อังกฤษได้ที่ ตั้งค่า → การแสดงผล
 - ไม่ใช่อุปกรณ์การแพทย์และไม่ใช่คำแนะนำทางการแพทย์ ปรึกษาแพทย์โรคหัวใจของคุณก่อนเริ่มหรือปรับการซ้อม
 - ติดตั้ง: ดาวน์โหลดจากหน้า [Releases](https://github.com/killernay/Pulse-Run/releases) มีไฟล์สำหรับ Mac (ชิป Apple Silicon และ Intel), Windows และ Linux
-  แอปยังไม่ได้ sign: บน Mac ครั้งแรกให้คลิกขวา → Open ส่วนบน Windows ให้กด More info → Run anyway
+  แอปยังไม่ผ่านการรับรอง: บน Mac ครั้งแรกให้กด Done แล้วไปที่ System Settings → Privacy & Security → Open Anyway ส่วนบน Windows ให้กด More info → Run anyway
   ตัว Windows และ Linux เป็นรุ่นทดลอง ยังไม่ได้ทดสอบบนเครื่องจริง
 - อุปกรณ์ที่รองรับตอนนี้: **Garmin** และ **Apple Watch** เพราะเป็นอุปกรณ์ที่ผมใช้เอง ยินดีรองรับทุกยี่ห้อ
   แต่ต้องส่งอุปกรณ์มาให้ผมทดสอบ ติดต่อ [chanon@ngernthongdee.co.th](mailto:chanon@ngernthongdee.co.th)
@@ -205,15 +206,21 @@ code-signed yet.
 ### macOS (11 or later)
 
 1. Open the DMG and drag **Pulse Run** to **Applications**.
-2. The app is **not notarized**, so macOS blocks the first launch. Use one of:
-   - In Finder, right-click (or Control-click) **Pulse Run** in Applications → **Open** → **Open**.
-   - Try to open it once, then go to **System Settings → Privacy & Security** and click
-     **Open Anyway**.
-   - Remove the quarantine flag in Terminal:
+2. The app is **not notarized by Apple** yet, so the first launch shows *"Apple could not verify
+   'Pulse Run.app' is free of malware…"*. Click **Done** (not Move to Trash), then:
+   1. Open **System Settings → Privacy & Security** and scroll down to **Security**.
+   2. Next to *"Pulse Run" was blocked to protect your Mac*, click **Open Anyway**
+      (the button appears for about an hour after the blocked launch).
+   3. Enter your Mac password, then click **Open Anyway** once more.
 
-     ```sh
-     xattr -dr com.apple.quarantine "/Applications/Pulse Run.app"
-     ```
+   macOS remembers the choice; later launches open normally. On macOS 15 (Sequoia) and newer,
+   right-click → Open no longer skips this check.
+
+   Or, in Terminal:
+
+   ```sh
+   xattr -dr com.apple.quarantine "/Applications/Pulse Run.app"
+   ```
 
 ### Windows (experimental)
 
