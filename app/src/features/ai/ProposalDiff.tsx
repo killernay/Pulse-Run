@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, Send, X } from 'lucide-react';
-import { api, canPush, errorText, PLAN_KINDS, type AiDayDiff, type AiProposalOutcome, type PlanKind } from '../../api';
+import { api, canPush, errorText, PLAN_KINDS, type AiDayDiff, type AiItem, type AiProposalOutcome, type PlanKind } from '../../api';
 import { useTranslation } from 'react-i18next';
 import { aiErrors, fmtMeta } from './format';
 import i18n from '../../i18n';
@@ -21,23 +21,29 @@ function Day({ kind, workoutKey, names }: { kind: string; workoutKey: string | n
   );
 }
 
-/** A proposal as a before → after table with Confirm/Cancel; apply re-validates server-side. */
-export function ProposalDiff({ outcome, onDone }: {
+/**
+ * A saved pending proposal as a before → after table with Apply/Cancel; both are recorded
+ * by the backend (apply re-validates) and `onSettled` gets the updated item.
+ */
+export function ProposalDiff({ messageId, outcome, onSettled }: {
+  messageId: number;
   outcome: AiProposalOutcome;
-  onDone: (result: { applied: AiDayDiff[] } | { cancelled: true }) => void;
+  onSettled: (item: AiItem) => void;
 }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const plan = useQuery({ queryKey: ['plan'], queryFn: api.planGet });
   const names = new Map((plan.data?.workouts ?? []).map((w) => [w.key, w.name]));
   const apply = useMutation({
-    mutationFn: () => api.aiApplyProposal(outcome.proposal),
-    onSuccess: (diff) => {
+    mutationFn: () => api.aiApplyProposal(messageId),
+    onSuccess: (item) => {
       qc.invalidateQueries({ queryKey: ['plan'] });
       qc.invalidateQueries({ queryKey: ['exerciseDashboard'] });
-      onDone({ applied: diff });
+      onSettled(item);
     },
   });
+  const cancel = useMutation({ mutationFn: () => api.aiProposalCancel(messageId), onSuccess: onSettled });
+  const busy = apply.isPending || cancel.isPending;
   const changes = outcome.proposal.changes;
   const byDate = new Map<string | null, string[]>();
   for (const v of outcome.violations) byDate.set(v.date, [...(byDate.get(v.date) ?? []), v.message]);
@@ -86,17 +92,17 @@ export function ProposalDiff({ outcome, onDone }: {
         <button
           type="button"
           className="btn-primary"
-          disabled={!outcome.valid || apply.isPending}
+          disabled={!outcome.valid || busy}
           aria-busy={apply.isPending}
           onClick={() => apply.mutate()}
         >
           <Check size={16} aria-hidden />{apply.isPending ? t('ai.panel.applying') : t('ai.panel.confirm')}
         </button>
-        <button type="button" className="btn-ghost" disabled={apply.isPending} onClick={() => onDone({ cancelled: true })}>
+        <button type="button" className="btn-ghost" disabled={busy} aria-busy={cancel.isPending} onClick={() => cancel.mutate()}>
           <X size={16} aria-hidden />{t('ai.panel.cancel')}
         </button>
       </div>
-      {apply.isError && <p className="status-bad" role="alert">{errorText(apply.error, aiErrors())}</p>}
+      {(apply.isError || cancel.isError) && <p className="status-bad" role="alert">{errorText(apply.error ?? cancel.error, aiErrors())}</p>}
       <p className="ai-meta">{fmtMeta(outcome.model, outcome.cost_usd, outcome.tokens)}</p>
     </div>
   );

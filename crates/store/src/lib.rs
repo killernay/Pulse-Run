@@ -6,6 +6,7 @@
 //! text, which keeps lexical and chronological order identical.
 
 mod activity;
+mod ai_history;
 mod health;
 mod metrics;
 mod migrations;
@@ -20,6 +21,7 @@ use std::time::Duration;
 
 use rusqlite::Connection;
 
+pub use ai_history::{AiMessage, AiReview, AiThread, AiTurn, NewAiReview};
 pub use screening::{Clearance, NewScreening, Screening};
 pub use types::*;
 

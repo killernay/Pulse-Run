@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Activity, CalendarDays, Gauge, HeartPulse, Settings, Stethoscope } from 'lucide-react';
+import { Activity, Bot, CalendarDays, Gauge, HeartPulse, Settings, Stethoscope } from 'lucide-react';
 import { api, type OnboardingStatus } from './api';
 import { useBackendEvents, SyncPill } from './sync';
 import { useTheme } from './theme/theme';
@@ -9,16 +9,18 @@ import { ExerciseTab } from './components/ExerciseTab';
 import { TrainingTab } from './components/TrainingTab';
 import { DoctorReportTab } from './components/DoctorReportTab';
 import { RecoveryPage } from './pages/RecoveryPage';
+import { CoachPage } from './pages/CoachPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { Onboarding } from './pages/Onboarding';
 import { useLanguageBootstrap } from './i18n/LanguageSelect';
 
-type Page = 'exercise' | 'recovery' | 'plan' | 'doctor' | 'settings';
+type Page = 'exercise' | 'recovery' | 'plan' | 'coach' | 'doctor' | 'settings';
 
 const NAV: { page: Page; icon: React.ReactNode }[] = [
   { page: 'exercise', icon: <Gauge size={18} aria-hidden /> },
   { page: 'recovery', icon: <HeartPulse size={18} aria-hidden /> },
   { page: 'plan', icon: <CalendarDays size={18} aria-hidden /> },
+  { page: 'coach', icon: <Bot size={18} aria-hidden /> },
   { page: 'doctor', icon: <Stethoscope size={18} aria-hidden /> },
   { page: 'settings', icon: <Settings size={18} aria-hidden /> },
 ];
@@ -93,7 +95,7 @@ export function App() {
     else if (status.isError) setWizard('closed');
   }, [status.data, status.isError, wizard]);
 
-  // ⌘1…⌘5 switch pages.
+  // ⌘1…⌘6 switch pages (NAV order).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!e.metaKey || e.altKey || e.ctrlKey) return;
@@ -137,9 +139,10 @@ export function App() {
               <p className="page-sub">{t(`nav.${page}.subtitle`)}</p>
             </div>
           </header>
-          {page === 'exercise' && <ExerciseTab theme={theme} onOpenSettings={(s) => navigate('settings', s)} />}
+          {page === 'exercise' && <ExerciseTab theme={theme} onOpenSettings={(s) => navigate('settings', s)} onOpenCoach={() => navigate('coach')} />}
           {page === 'recovery' && <RecoveryPage theme={theme} />}
           {page === 'plan' && <TrainingTab onOpenSettings={(s) => navigate('settings', s)} />}
+          {page === 'coach' && <CoachPage onOpenSettings={(s) => navigate('settings', s)} />}
           {page === 'doctor' && <DoctorReportTab />}
           {page === 'settings' && <SettingsPage />}
         </div>

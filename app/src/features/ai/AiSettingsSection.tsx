@@ -8,6 +8,9 @@ import { aiErrors, fmtCost, fmtMeta, fmtPerMtok } from './format';
 import { fmtNum } from '../../i18n/format';
 import './ai.css';
 
+/** Id of this section on the Settings page (scroll target of the AI setup call-to-action). */
+export const AI_SETTINGS_SECTION = 'ai-coach';
+
 const KEYS_URL = 'https://openrouter.ai/keys';
 const PRIVACY_URL = 'https://openrouter.ai/settings/privacy';
 
@@ -58,7 +61,6 @@ function KeyRow({ settings }: { settings: AiSettings }) {
       setConfirming(false);
       save.reset();
       qc.invalidateQueries({ queryKey: ['aiSettings'] });
-      qc.removeQueries({ queryKey: ['aiWeeklyReview'] });
     },
   });
   return (
@@ -238,7 +240,6 @@ function CustomKeyRow({ settings }: { settings: AiSettings }) {
       setConfirming(false);
       save.reset();
       qc.setQueryData(['aiSettings'], next);
-      qc.removeQueries({ queryKey: ['aiWeeklyReview'] });
     },
   });
   return (
@@ -395,7 +396,6 @@ export function AiSettingsSection() {
     },
     onSuccess: (next, patch) => {
       qc.setQueryData(['aiSettings'], next);
-      qc.invalidateQueries({ queryKey: ['aiWeeklyReview'] });
       test.reset();
       // A new custom URL or model must be re-tested before plan changes are offered.
       const endpointChanged = patch.custom_base_url !== undefined || patch.custom_model !== undefined;
@@ -405,7 +405,7 @@ export function AiSettingsSection() {
 
   const custom = data?.provider === 'custom';
   return (
-    <section className="chart-card" aria-label={t('ai.settings.title')}>
+    <section className="chart-card" id={AI_SETTINGS_SECTION} tabIndex={-1} style={{ outline: 'none' }} aria-label={t('ai.settings.title')}>
       <CardHeader icon={<Bot size={18} color="var(--text-muted)" />} title={t('ai.settings.title')} subtitle={t('ai.settings.subtitle')} />
       {isError && <p className="notice notice-bad" role="alert">{errorText(error, aiErrors())}</p>}
       {data && (

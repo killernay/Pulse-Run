@@ -93,14 +93,14 @@ fn migrations_are_idempotent_on_disk() {
     let _ = std::fs::remove_file(&path);
     {
         let s = Store::open(&path).unwrap();
-        assert_eq!(s.schema_version().unwrap(), 3);
+        assert_eq!(s.schema_version().unwrap(), 4);
         s.upsert_metric(&metric("garmin", "resting_hr", "2026-11-01", 58.0))
             .unwrap();
     }
     // Re-open twice: no migration re-run, data intact.
     for _ in 0..2 {
         let s = Store::open(&path).unwrap();
-        assert_eq!(s.schema_version().unwrap(), 3);
+        assert_eq!(s.schema_version().unwrap(), 4);
         let rows = s
             .metrics_range("resting_hr", None, "2026-11-01", "2026-11-01")
             .unwrap();
@@ -675,4 +675,133 @@ fn kind_enums_roundtrip_text() {
     assert_eq!(PlanKind::Walk.sport(), None);
     assert_eq!(serde_json::to_value(Sport::Ride).unwrap(), json!("ride"));
     assert_eq!(ActivityKind::parse("swimming"), None);
+}
+
+#[test]
+fn ai_threads_messages_and_cascade() {
+    let s = mem();
+    assert!(s.ai_threads().unwrap().is_empty());
+    let turn = s
+        .append_ai_messages(
+            None,
+            "What should I run today?",
+            &[
+                (AiMessageKind::User, json!("What should I run today?")),
+                (
+                    AiMessageKind::Answer,
+                    json!({"answer_markdown": "Easy 30 min"}),
+                ),
+            ],
+        )
+        .unwrap()
+        .unwrap();
+    assert_eq!(turn.items.len(), 2);
+    assert_eq!(turn.items[0].kind, AiMessageKind::User);
+    assert_eq!(turn.items[1].body["answer_markdown"], "Easy 30 min");
+    assert!(turn.items.iter().all(|m| m.thread_id == turn.thread_id));
+
+    let more = s
+        .append_ai_messages(
+            Some(turn.thread_id),
+            "ignored",
+            &[(AiMessageKind::Proposal, json!({"state": "pending"}))],
+        )
+        .unwrap()
+        .unwrap();
+    assert_eq!(more.thread_id, turn.thread_id);
+    // Unknown thread: nothing written.
+    assert!(
+        s.append_ai_messages(Some(999), "x", &[(AiMessageKind::User, json!("x"))])
+            .unwrap()
+            .is_none()
+    );
+
+    let other = s
+        .append_ai_messages(None, "Second", &[(AiMessageKind::User, json!("Second"))])
+        .unwrap()
+        .unwrap();
+    let threads = s.ai_threads().unwrap();
+    assert_eq!(threads.len(), 2);
+    let first = threads.iter().find(|t| t.id == turn.thread_id).unwrap();
+    assert_eq!(
+        (first.title.as_str(), first.message_count),
+        ("What should I run today?", 3)
+    );
+
+    let msgs = s.ai_messages(turn.thread_id).unwrap();
+    assert_eq!(
+        msgs.iter().map(|m| m.kind).collect::<Vec<_>>(),
+        [
+            AiMessageKind::User,
+            AiMessageKind::Answer,
+            AiMessageKind::Proposal
+        ]
+    );
+    let pid = msgs[2].id;
+    let updated = s
+        .set_ai_message_body(pid, &json!({"state": "cancelled"}))
+        .unwrap()
+        .unwrap();
+    assert_eq!(updated.body["state"], "cancelled");
+    assert!(s.set_ai_message_body(999, &json!(1)).unwrap().is_none());
+
+    assert!(s.delete_ai_thread(turn.thread_id).unwrap());
+    assert!(!s.delete_ai_thread(turn.thread_id).unwrap());
+    assert!(s.ai_messages(turn.thread_id).unwrap().is_empty());
+    assert!(s.ai_message(pid).unwrap().is_none());
+    assert!(s.ai_thread(turn.thread_id).unwrap().is_none());
+    assert_eq!(
+        s.ai_thread(other.thread_id).unwrap().unwrap().message_count,
+        1
+    );
+}
+
+#[test]
+fn ai_reviews_history_and_clear() {
+    let s = mem();
+    let r = |day: &str, model: &str, text: &str| NewAiReview {
+        day: day.into(),
+        provider: "openrouter".into(),
+        model: model.into(),
+        share_conditions: false,
+        lang: "th".into(),
+        review: json!({"text_markdown": text}),
+    };
+    let a = s.insert_ai_review(&r("2026-12-01", "m1", "a")).unwrap();
+    let b = s.insert_ai_review(&r("2026-12-02", "m1", "b")).unwrap();
+    // Regenerating the same day keeps both.
+    let c = s.insert_ai_review(&r("2026-12-02", "m1", "c")).unwrap();
+    assert_eq!(
+        s.ai_reviews()
+            .unwrap()
+            .iter()
+            .map(|x| x.id)
+            .collect::<Vec<_>>(),
+        [c, b, a]
+    );
+    let hit = s
+        .latest_ai_review("2026-12-02", "openrouter", "m1", false, "th")
+        .unwrap()
+        .unwrap();
+    assert_eq!(hit.review["text_markdown"], "c");
+    for miss in [
+        ("2026-12-03", "openrouter", "m1", false, "th"),
+        ("2026-12-02", "custom", "m1", false, "th"),
+        ("2026-12-02", "openrouter", "m2", false, "th"),
+        ("2026-12-02", "openrouter", "m1", true, "th"),
+        ("2026-12-02", "openrouter", "m1", false, "en"),
+    ] {
+        assert!(
+            s.latest_ai_review(miss.0, miss.1, miss.2, miss.3, miss.4)
+                .unwrap()
+                .is_none(),
+            "{miss:?}"
+        );
+    }
+
+    s.append_ai_messages(None, "t", &[(AiMessageKind::User, json!("t"))])
+        .unwrap();
+    s.clear_ai_history().unwrap();
+    assert!(s.ai_reviews().unwrap().is_empty());
+    assert!(s.ai_threads().unwrap().is_empty());
 }

@@ -73,6 +73,12 @@
       "title": "Training plan",
       "subtitle": "Your daily plan and sending workouts to the watch"
     },
+    "coach": {
+      "label": "AI coach",
+      "sub": "Chat",
+      "title": "AI coach",
+      "subtitle": "Ask questions, adjust the plan and read past weekly reviews — saved on this computer"
+    },
     "doctor": {
       "label": "Doctor report",
       "sub": "PDF",
@@ -865,7 +871,7 @@
       "testing": "Testing…",
       "testOk": "Connected · {{model}} · {{cost}}",
       "saved": "Saved",
-      "confirmClear": "Remove the key from this Mac? Saved summaries will be deleted too",
+      "confirmClear": "Remove the key from this Mac? Your AI coach history stays; delete it on the AI coach page",
       "confirmClearYes": "Yes, remove key",
       "cancel": "Cancel",
       "providerLabel": "AI provider",
@@ -892,7 +898,7 @@
       "proposalsOn": "Plan changes: available (the test proposal passed the app's checks)",
       "proposalsOff": "Plan changes: off · this endpoint and model didn't return a valid plan proposal. Weekly review and questions still work",
       "proposalsUntested": "Plan changes: not tested yet · run Test connection",
-      "confirmClearCustom": "Remove the custom provider's key from this Mac? Saved summaries will be deleted too"
+      "confirmClearCustom": "Remove the custom provider's key from this Mac? Your AI coach history stays; delete it on the AI coach page"
     },
     "card": {
       "title": "AI weekly review",
@@ -903,15 +909,31 @@
       "generate": "Generate review",
       "refresh": "Regenerate",
       "generating": "Reviewing…",
-      "empty": "Tap \"Generate review\" for an AI review of this week (it's kept all day, so no repeat cost)",
-      "cachedTag": "Today's review",
+      "empty": "No review yet · generate one for this week (it's saved, so opening it again costs nothing)",
+      "latest": "Latest review · {{date}}",
       "highlights": "Highlights",
       "disclaimer": "Not medical advice",
-      "ask": "Ask the coach"
+      "open": "Open AI coach"
+    },
+    "page": {
+      "view": "AI coach view",
+      "chat": "Chat",
+      "reviews": "Weekly reviews",
+      "mode": "Message type",
+      "threads": "Conversations",
+      "newChat": "New chat",
+      "noThreads": "No conversations yet",
+      "emptyChat": "Ask about training, recovery or running form, or ask for a plan change. Chats are saved on this computer",
+      "deleteThread": "Delete \"{{title}}\"",
+      "confirmDeleteThread": "Delete this conversation from this computer?",
+      "delete": "Delete",
+      "cancel": "Cancel",
+      "noReviews": "No reviews yet. Each review you generate is kept here",
+      "clearHistory": "Delete AI history",
+      "confirmClearHistory": "Delete every saved chat and weekly review from this computer? This can't be undone",
+      "confirmClearYes": "Yes, delete all"
     },
     "panel": {
-      "title": "Ask the coach",
-      "close": "Close",
       "modeAsk": "Ask",
       "modePropose": "Adjust plan",
       "quick1": "What should I run today?",
@@ -922,7 +944,6 @@
       "send": "Send",
       "sending": "Thinking…",
       "you": "You",
-      "coach": "Coach",
       "refusedTag": "Out of scope · see a doctor",
       "emergencyTag": "Safety",
       "proposeIntro": "The coach can only suggest. The app checks every proposal (HR cap, library workouts, dates) before you confirm",

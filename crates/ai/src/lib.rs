@@ -13,7 +13,9 @@
 //! - [`guard`]: code-side refusal and emergency checks that run before any model call.
 //! - [`coach`]: weekly review, ask and propose flows, and the custom endpoint's proposal
 //!   test.
-//! - [`settings`]: AI settings, the weekly-review cache and the model-list cache in `store`.
+//! - [`settings`]: AI settings and the model-list cache in `store`.
+//! - [`history`]: chat threads, plan-change proposals and every weekly review in `store`;
+//!   the chat history sent to the model is rebuilt from it ([`history::model_history`]).
 //! - [`keyfile`]: each provider's key in its own mode-0600 file in the app data dir.
 //! - [`lab_report`]: lab values from a check-up report's header-stripped text (structured
 //!   output); the only flow that sends lab results, and only after the user sees the text.
@@ -22,6 +24,7 @@ pub mod client;
 pub mod coach;
 pub mod context;
 pub mod guard;
+pub mod history;
 pub mod keyfile;
 pub mod lab_report;
 pub mod models;
@@ -83,7 +86,10 @@ mod lang_tests {
     fn reply_language_follows_the_question() {
         assert_eq!(Lang::of_text("วันนี้ควรวิ่งอะไร", Lang::En), Lang::Th);
         assert_eq!(Lang::of_text("วันนี้ HR 128 ได้ไหม", Lang::En), Lang::Th);
-        assert_eq!(Lang::of_text("What should I run today?", Lang::Th), Lang::En);
+        assert_eq!(
+            Lang::of_text("What should I run today?", Lang::Th),
+            Lang::En
+        );
         assert_eq!(Lang::of_text("128?", Lang::Th), Lang::Th);
         assert_eq!(Lang::of_text("128?", Lang::En), Lang::En);
     }

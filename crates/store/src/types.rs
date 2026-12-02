@@ -84,6 +84,12 @@ text_enum!(Sport {
     Ride => "ride",
 });
 
+text_enum!(AiMessageKind {
+    User => "user",
+    Answer => "answer",
+    Proposal => "proposal",
+});
+
 // `text_enum!` cannot carry `#[default]`.
 #[allow(clippy::derivable_impls)]
 impl Default for Sport {

@@ -1003,7 +1003,11 @@ function LoadingSkeleton() {
   );
 }
 
-export function ExerciseTab({ theme, onOpenSettings }: { theme: ThemeName; onOpenSettings: (section?: string) => void }) {
+export function ExerciseTab({ theme, onOpenSettings, onOpenCoach }: {
+  theme: ThemeName;
+  onOpenSettings: (section?: string) => void;
+  onOpenCoach: () => void;
+}) {
   const { t } = useTranslation();
   const { data, isLoading, isError, error } = useQuery({
     queryKey: ['exerciseDashboard', 28],
@@ -1025,7 +1029,7 @@ export function ExerciseTab({ theme, onOpenSettings }: { theme: ThemeName; onOpe
         <>
           <TodayCard data={data} />
           <WeekStrip data={data} />
-          <AiCoachCard onOpenSettings={onOpenSettings} />
+          <AiCoachCard onOpenSettings={onOpenSettings} onOpenCoach={onOpenCoach} />
           <WorkoutCard data={data} selectedId={selectedId} onSelect={setSelectedId} />
           <RunFormCard data={data} theme={theme} workout={selected} />
           <EfficiencyCard data={data} theme={theme} />

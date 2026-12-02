@@ -721,12 +721,15 @@ export interface AiWeeklyReview {
   /** Custom endpoint: token counts instead of a cost. */
   tokens: AiTokens | null;
   generated_at: string;
+  /** Served from today's history (same provider, model, sharing and language; no new cost). */
   cached: boolean;
 }
 
-export interface AiChatMessage {
-  role: 'user' | 'assistant';
-  content: string;
+/** A review from the history. */
+export interface AiSavedReview extends AiWeeklyReview {
+  id: number;
+  /** `YYYY-MM-DD` it was generated for. */
+  day: string;
 }
 
 export interface AiAnswer {
@@ -781,6 +784,35 @@ export interface AiDayDiff {
   date: string;
   before: AiDayBrief;
   after: AiDayBrief;
+}
+
+export type AiProposalState = 'pending' | 'cancelled' | { applied: AiDayDiff[] };
+
+/** One stored chat item. */
+export type AiItem = { id: number; thread_id: number; created_at: string } & (
+  | { kind: 'user'; body: string }
+  | { kind: 'answer'; body: AiAnswer }
+  | { kind: 'proposal'; body: { outcome: AiProposalOutcome; state: AiProposalState } }
+);
+
+/** Items added by one question or plan-change request. */
+export interface AiTurn {
+  thread_id: number;
+  items: AiItem[];
+}
+
+export interface AiThreadSummary {
+  id: number;
+  title: string;
+  created_at: string;
+  updated_at: string;
+  message_count: number;
+}
+
+export interface AiThread {
+  id: number;
+  title: string;
+  items: AiItem[];
 }
 
 // ── Errors ───────────────────────────────────────────────────────────────────
@@ -948,13 +980,22 @@ export const api = {
   aiModels: (force = false) => call<AiModelList>('ai_models', { force }),
   /** Model ids from the custom endpoint's `/models`. */
   aiCustomModels: () => call<string[]>('ai_custom_models'),
-  /** Generates (or serves today's cached) review; `cachedOnly` never calls the model and may answer null. */
-  aiWeeklyReview: (opts: { force?: boolean; cachedOnly?: boolean } = {}) =>
-    call<AiWeeklyReview | null>('ai_weekly_review', { force: !!opts.force, cached_only: !!opts.cachedOnly }),
-  aiAsk: (question: string, history: AiChatMessage[]) => call<AiAnswer>('ai_ask', { question, history }),
-  aiProposePlanChange: (requestText: string) => call<AiProposalOutcome>('ai_propose_plan_change', { request_text: requestText }),
-  /** Re-validated and saved by the backend; never pushes to Garmin. */
-  aiApplyProposal: (proposal: AiProposal) => call<AiDayDiff[]>('ai_apply_proposal', { proposal }),
+  /** Generates this week's review, or serves today's from the history unless `force`. */
+  aiWeeklyReview: (force = false) => call<AiWeeklyReview>('ai_weekly_review', { force }),
+  /** Every saved review, newest first (no key needed). */
+  aiReviews: () => call<AiSavedReview[]>('ai_reviews'),
+  aiThreads: () => call<AiThreadSummary[]>('ai_threads'),
+  aiThread: (id: number) => call<AiThread>('ai_thread', { id }),
+  aiThreadDelete: (id: number) => call<Record<string, never>>('ai_thread_delete', { id }),
+  /** Deletes every saved chat and review. */
+  aiHistoryClear: () => call<Record<string, never>>('ai_history_clear'),
+  /** Asks in `threadId` (a new thread when null); the question and answer are saved. */
+  aiAsk: (question: string, threadId: number | null) => call<AiTurn>('ai_ask', { question, thread_id: threadId }),
+  aiProposePlanChange: (requestText: string, threadId: number | null) =>
+    call<AiTurn>('ai_propose_plan_change', { request_text: requestText, thread_id: threadId }),
+  /** Applies a saved pending proposal (re-validated by the backend); never pushes to Garmin. */
+  aiApplyProposal: (messageId: number) => call<AiItem>('ai_apply_proposal', { message_id: messageId }),
+  aiProposalCancel: (messageId: number) => call<AiItem>('ai_proposal_cancel', { message_id: messageId }),
 
   /** Saved UI language, or null when never chosen. */
   uiLanguageGet: () => call<Lang | null>('ui_language_get'),
@@ -1168,9 +1209,15 @@ async function devFallback(cmd: string, args: Record<string, unknown>): Promise<
     case 'ai_test':
     case 'ai_models':
     case 'ai_weekly_review':
+    case 'ai_reviews':
+    case 'ai_threads':
+    case 'ai_thread':
+    case 'ai_thread_delete':
+    case 'ai_history_clear':
     case 'ai_ask':
     case 'ai_propose_plan_change':
     case 'ai_apply_proposal':
+    case 'ai_proposal_cancel':
       return aiDevFallback(cmd, args);
     default:
       throw new ApiError('unknown', `No dev fallback for ${cmd}`);
@@ -1228,7 +1275,12 @@ async function screeningDevFallback(cmd: string, args: Record<string, unknown>):
 }
 
 // Browser-dev AI coach: never calls an AI endpoint; answers canned data so the UI states can be exercised.
-const aiMock: { settings: AiSettings } = {
+type AiMockThread = Omit<AiThreadSummary, 'message_count'> & { items: AiItem[] };
+
+const aiMock: { settings: AiSettings; threads: AiMockThread[]; reviews: AiSavedReview[]; nextId: number } = {
+  threads: [],
+  reviews: [],
+  nextId: 1,
   settings: {
     configured: false,
     provider: 'openrouter',
@@ -1248,12 +1300,78 @@ function aiMockView(s: AiSettings): AiSettings {
   return { ...s };
 }
 
+/** Saves a user turn and its reply like the backend: in `threadId`, or a new thread titled after the text. */
+function aiMockAppend(threadId: unknown, text: string, reply: Pick<AiItem, 'kind' | 'body'>): AiTurn {
+  const now = new Date().toISOString();
+  let thread = aiMock.threads.find((x) => x.id === threadId);
+  if (threadId != null && !thread) throw new ApiError('invalid', 'conversation not found');
+  const q = text.trim();
+  if (!thread) {
+    const title = q.replace(/\s+/g, ' ');
+    thread = { id: aiMock.nextId++, title: title.length > 60 ? `${title.slice(0, 59).trimEnd()}…` : title, created_at: now, updated_at: now, items: [] };
+    aiMock.threads.push(thread);
+  }
+  const id = thread.id;
+  const items = [{ kind: 'user', body: q }, reply].map((it) => ({ ...it, id: aiMock.nextId++, thread_id: id, created_at: now }) as AiItem);
+  thread.items.push(...items);
+  thread.updated_at = now;
+  // Copies, like the JSON a real command answers: the query cache must not share the mock's objects.
+  return structuredClone({ thread_id: id, items });
+}
+
+function aiMockSettle(messageId: unknown, state: AiProposalState): AiItem {
+  const it = aiMock.threads.flatMap((x) => x.items).find((x) => x.id === messageId);
+  if (!it || it.kind !== 'proposal') throw new ApiError('invalid', 'proposal not found');
+  if (it.body.state !== 'pending') throw new ApiError('invalid', 'this proposal was already applied or cancelled');
+  it.body = { ...it.body, state };
+  return structuredClone(it);
+}
+
 async function aiDevFallback(cmd: string, args: Record<string, unknown>): Promise<unknown> {
   const s = aiMock.settings;
   await delay(cmd === 'ai_settings_get' ? 50 : 500);
   const custom = s.provider === 'custom';
   const tokens = custom ? { prompt: 1800, completion: 240 } : null;
   const cost = (usd: number) => (custom ? null : usd);
+  // History needs no key or consent.
+  switch (cmd) {
+    case 'ai_reviews':
+      return [...aiMock.reviews];
+    case 'ai_threads':
+      return aiMock.threads
+        .map(({ items, ...t }) => ({ ...t, message_count: items.length }) satisfies AiThreadSummary)
+        .sort((a, b) => b.updated_at.localeCompare(a.updated_at) || b.id - a.id);
+    case 'ai_thread': {
+      const t = aiMock.threads.find((x) => x.id === args.id);
+      if (!t) throw new ApiError('invalid', 'conversation not found');
+      return structuredClone({ id: t.id, title: t.title, items: t.items }) satisfies AiThread;
+    }
+    case 'ai_thread_delete':
+      aiMock.threads = aiMock.threads.filter((x) => x.id !== args.id);
+      return {};
+    case 'ai_history_clear':
+      aiMock.threads = [];
+      aiMock.reviews = [];
+      return {};
+    case 'ai_proposal_cancel':
+      return aiMockSettle(args.message_id, 'cancelled');
+    case 'ai_apply_proposal': {
+      const it = aiMock.threads.flatMap((x) => x.items).find((x) => x.id === args.message_id);
+      const changes = it?.kind === 'proposal' ? it.body.outcome.proposal.changes : [];
+      return aiMockSettle(args.message_id, {
+        applied: changes.map((c) => ({
+          date: c.date,
+          before: { kind: c.from_kind as PlanKind, title: '', workout_key: null },
+          after: { kind: c.to_kind as PlanKind, title: '', workout_key: c.workout_key },
+        })),
+      });
+    }
+  }
+  // Mirrors the code-side guard: the fixed answer comes before any setup check.
+  if (cmd === 'ai_ask' && /chest pain/i.test(String(args.question))) {
+    const answer: AiAnswer = { answer_markdown: '(dev mock) **Stop exercising now.** Call 1669 if symptoms continue.', refused: true, emergency: true, model: null, cost_usd: null, tokens: null };
+    return aiMockAppend(args.thread_id, String(args.question), { kind: 'answer', body: answer });
+  }
   switch (cmd) {
     case 'ai_settings_get':
       return aiMockView(s);
@@ -1308,22 +1426,31 @@ async function aiDevFallback(cmd: string, args: Record<string, unknown>): Promis
   if (!s.consent) throw new ApiError('ai_no_consent', 'no consent');
   const model = custom ? s.custom_model : s.model;
   switch (cmd) {
-    case 'ai_weekly_review':
-      if (args.cached_only) return null;
-      return {
+    case 'ai_weekly_review': {
+      const day = localIso(new Date()).slice(0, 10);
+      const hit = aiMock.reviews.find((r) => r.day === day && r.model === model);
+      if (hit && !args.force) return { ...hit, cached: true } satisfies AiWeeklyReview;
+      const review: AiSavedReview = {
+        id: aiMock.nextId++,
+        day,
         text_markdown: '### Overview\n(dev mock) **3 runs** this week, average HR under the cap.\n\n### Next week\n- Stick to the plan\n- Get 7 h of sleep',
         highlights: ['(dev mock) HR stayed under the cap every run', 'Cadence improved slightly'],
         model,
         cost_usd: cost(0.0021),
         tokens,
         generated_at: new Date().toISOString(),
-        cached: !args.force,
-      } satisfies AiWeeklyReview;
-    case 'ai_ask':
-      return { answer_markdown: `(dev mock) Answer to: **${String(args.question)}**`, refused: false, emergency: false, model, cost_usd: cost(0.0009), tokens } satisfies AiAnswer;
-    case 'ai_propose_plan_change':
+        cached: false,
+      };
+      aiMock.reviews.unshift(review);
+      return review satisfies AiWeeklyReview;
+    }
+    case 'ai_ask': {
+      const answer: AiAnswer = { answer_markdown: `(dev mock) Answer to: **${String(args.question)}**`, refused: false, emergency: false, model, cost_usd: cost(0.0009), tokens };
+      return aiMockAppend(args.thread_id, String(args.question), { kind: 'answer', body: answer });
+    }
+    case 'ai_propose_plan_change': {
       if (custom && s.proposals_supported !== true) throw new ApiError('ai_proposals_unsupported', 'proposal test not passed');
-      return {
+      const outcome: AiProposalOutcome = {
         proposal: { changes: [{ date: localIso(new Date()).slice(0, 10), from_kind: 'walk', to_kind: 'rest', workout_key: null, reason: '(dev mock) extra rest' }] },
         valid: true,
         violations: [],
@@ -1332,14 +1459,8 @@ async function aiDevFallback(cmd: string, args: Record<string, unknown>): Promis
         model,
         cost_usd: cost(0.0015),
         tokens,
-      } satisfies AiProposalOutcome;
-    case 'ai_apply_proposal': {
-      const changes = (args.proposal as AiProposal).changes;
-      return changes.map((c) => ({
-        date: c.date,
-        before: { kind: c.from_kind as PlanKind, title: '', workout_key: null },
-        after: { kind: c.to_kind as PlanKind, title: '', workout_key: c.workout_key },
-      })) satisfies AiDayDiff[];
+      };
+      return aiMockAppend(args.thread_id, String(args.request_text), { kind: 'proposal', body: { outcome, state: 'pending' } });
     }
     default:
       throw new ApiError('unknown', `No dev fallback for ${cmd}`);

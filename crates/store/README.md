@@ -34,6 +34,9 @@ let store = store::Store::open(app_data_dir.join("pulse-run.sqlite"))?;
 | `plan_day` | `day` | `kind` (rest\|walk\|strength\|run\|long\|test\|ride\|long_ride\|ride_test), `title`, `detail`, `workout_key` → `workout_template(key)` |
 | `settings` | `key` | `value_json` |
 | `sync_log` | `id` | `at`, `source`, `ok`, `message`, `counts_json` |
+| `ai_thread` (v4) | `id` | `title` (first question, shortened), `created_at`, `updated_at` |
+| `ai_message` (v4) | `id`, indexed `(thread_id, id)` | `thread_id` → `ai_thread(id)`, `kind` (user\|answer\|proposal), `body_json`, `created_at` |
+| `ai_review` (v4) | `id`, indexed `day` | `day`, `provider`, `model`, `share_conditions`, `lang`, `review_json`, `created_at`. Migration v4 moved the old `ai_weekly_review` setting here |
 
 Indexes:
 
@@ -43,7 +46,7 @@ Indexes:
 - `sleep_stage(source, night, start_utc)`
 - `sync_log(source, at)`
 
-Laps and HR zones are deleted automatically when their activity is deleted (`ON DELETE CASCADE`).
+Laps and HR zones are deleted automatically when their activity is deleted, and AI messages when their thread is deleted (`ON DELETE CASCADE`).
 
 ## API
 
@@ -58,6 +61,7 @@ Laps and HR zones are deleted automatically when their activity is deleted (`ON 
 | Workouts | `upsert_workout_template`, `set_garmin_workout`, `workout_template`, `workout_templates`, `delete_workout_template` |
 | Plan | `upsert_plan_day`, `plan_day`, `plan_range`, `delete_plan_day`, `replace_plan` (one transaction) |
 | Settings | `setting::<T>`, `set_setting`, `delete_setting` |
+| AI coach history | `append_ai_messages(thread_id?, title, items) -> Option<AiTurn>` (one transaction; a new thread when `thread_id` is `None`), `ai_threads`, `ai_thread`, `ai_messages`, `ai_message`, `set_ai_message_body`, `delete_ai_thread`, `insert_ai_review`, `ai_reviews`, `latest_ai_review(day, provider, model, share, lang)`, `clear_ai_history` |
 | Sync log | `append_sync_log -> id`, `last_sync(source, ok_only)` |
 
 How specific methods behave:

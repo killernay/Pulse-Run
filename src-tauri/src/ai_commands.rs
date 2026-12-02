@@ -6,19 +6,23 @@
 //! Safety numbers stay in code: answers only explain, proposals are validated by
 //! [`ai::proposal`] before the user can confirm them and again before saving, and applying
 //! a proposal never pushes to Garmin (the UI offers `plan_push_garmin`).
+//!
+//! Chats and weekly reviews are kept in `pulse.db` ([`ai::history`]) until the user deletes
+//! them; removing a key keeps them. The history commands need no key or consent.
 
 use std::path::PathBuf;
 
 use ai::client::{ChatRequest, KeyInfo, Message, TokenUsage};
-use ai::coach::{self, Answer, ProposalOutcome, WeeklyReview};
+use ai::coach::{self, WeeklyReview};
+use ai::history::{self, SavedReview, ThreadView};
 use ai::models::{DEFAULT_MODEL, ModelInfo, from_zdr_endpoints};
-use ai::proposal::DayDiff;
-use ai::settings::{self, AiSettings, ModelsCache};
+use ai::settings::{AiSettings, ModelsCache};
 use ai::{AiClient, Lang, Provider, context, keyfile};
 use chrono::Utc;
 use pulse_core::plan::Plan;
 use serde::Serialize;
 use serde_json::{Value, json};
+use store::{AiMessage, AiThread, AiTurn};
 use tauri::{AppHandle, State};
 
 use crate::commands::{blocking, today};
@@ -107,10 +111,9 @@ async fn custom_client(state: &AppState, s: &AiSettings) -> CmdResult<AiClient> 
 async fn client(state: &AppState, s: &AiSettings) -> CmdResult<AiClient> {
     match s.provider {
         Provider::OpenRouter => openrouter_client(state).await,
-        Provider::Custom if s.custom_model.is_empty() => Err(CmdError::new(
-            "ai_not_configured",
-            "no custom AI model set",
-        )),
+        Provider::Custom if s.custom_model.is_empty() => {
+            Err(CmdError::new("ai_not_configured", "no custom AI model set"))
+        }
         Provider::Custom => custom_client(state, s).await,
     }
 }
@@ -212,7 +215,7 @@ pub async fn ai_set_key(state: State<'_, AppState>, key: String) -> CmdResult<Ke
     Ok(info)
 }
 
-/// Deletes the OpenRouter key file and drops the cached weekly review.
+/// Deletes the OpenRouter key file. The AI history stays.
 #[tauri::command(rename_all = "snake_case")]
 pub async fn ai_clear_key(state: State<'_, AppState>) -> CmdResult<Value> {
     let path = state.ai_key_path.clone();
@@ -220,7 +223,6 @@ pub async fn ai_clear_key(state: State<'_, AppState>) -> CmdResult<Value> {
         .await
         .map_err(CmdError::internal)??;
     *state.ai_key() = Some(None);
-    blocking(state.inner(), |st| Ok(settings::clear_caches(st)?)).await?;
     Ok(json!({}))
 }
 
@@ -346,79 +348,122 @@ pub async fn ai_models(state: State<'_, AppState>, force: Option<bool>) -> CmdRe
     }
 }
 
-/// This week's review; cached per day (same provider, model, sharing and language) unless
-/// `force`. With `cached_only` it answers today's cached review or `null` and never calls
-/// the model, so the Today page can show an existing review at no cost.
+/// This week's review; served from today's history (same provider, model, sharing and
+/// language; no new cost) unless `force`. Each generated review is added to the history.
 #[tauri::command(rename_all = "snake_case")]
 pub async fn ai_weekly_review(
     state: State<'_, AppState>,
     force: Option<bool>,
-    cached_only: Option<bool>,
-) -> CmdResult<Option<WeeklyReview>> {
+) -> CmdResult<WeeklyReview> {
     let (client, s, lang) = ready(state.inner()).await?;
     let day = today();
     let share = s.share_conditions;
-    let cached_only = cached_only.unwrap_or(false);
     let s2 = s.clone();
-    let (cached, ctx) = blocking(state.inner(), move |st| {
-        let cached = if force.unwrap_or(false) && !cached_only {
+    let cached = blocking(state.inner(), move |st| {
+        let cached = if force.unwrap_or(false) {
             None
         } else {
-            settings::cached_review(st, day, &s2, lang)?
+            history::cached_review(st, day, &s2, lang)?
         };
-        let ctx = match cached {
-            None if !cached_only => Some(context::build(st, day, share)?),
-            _ => None,
-        };
-        Ok((cached, ctx))
+        Ok(match cached {
+            Some(r) => Err(r),
+            None => Ok(context::build(st, day, share)?),
+        })
     })
     .await?;
-    if cached.is_some() || cached_only {
-        return Ok(cached);
-    }
-    let ctx = ctx.ok_or_else(|| CmdError::internal("missing context"))?;
+    let ctx = match cached {
+        Err(review) => return Ok(review),
+        Ok(ctx) => ctx,
+    };
     let review = coach::weekly_review(&client, s.active_model(), &ctx, lang).await?;
     let saved = review.clone();
     blocking(state.inner(), move |st| {
-        Ok(settings::store_review(st, day, &s, lang, &saved)?)
+        Ok(history::store_review(st, day, &s, lang, &saved)?)
     })
     .await?;
-    Ok(Some(review))
+    Ok(review)
 }
 
+/// Every generated weekly review, newest first.
+#[tauri::command(rename_all = "snake_case")]
+pub async fn ai_reviews(state: State<'_, AppState>) -> CmdResult<Vec<SavedReview>> {
+    blocking(state.inner(), |st| Ok(history::reviews(st)?)).await
+}
+
+/// Chat threads, most recently active first.
+#[tauri::command(rename_all = "snake_case")]
+pub async fn ai_threads(state: State<'_, AppState>) -> CmdResult<Vec<AiThread>> {
+    blocking(state.inner(), |st| Ok(history::threads(st)?)).await
+}
+
+#[tauri::command(rename_all = "snake_case")]
+pub async fn ai_thread(state: State<'_, AppState>, id: i64) -> CmdResult<ThreadView> {
+    blocking(state.inner(), move |st| Ok(history::thread(st, id)?)).await
+}
+
+#[tauri::command(rename_all = "snake_case")]
+pub async fn ai_thread_delete(state: State<'_, AppState>, id: i64) -> CmdResult<Value> {
+    blocking(state.inner(), move |st| {
+        st.delete_ai_thread(id)?;
+        Ok(json!({}))
+    })
+    .await
+}
+
+/// Deletes every chat thread and weekly review.
+#[tauri::command(rename_all = "snake_case")]
+pub async fn ai_history_clear(state: State<'_, AppState>) -> CmdResult<Value> {
+    blocking(state.inner(), |st| {
+        st.clear_ai_history()?;
+        Ok(json!({}))
+    })
+    .await
+}
+
+/// Answers a question in thread `thread_id` (a new thread when absent) and stores the
+/// question and the answer, guarded refusals and emergency answers included. The chat
+/// history sent to the model is rebuilt from the stored thread without guarded turns.
+/// Errors (network, model) are returned and not stored.
 #[tauri::command(rename_all = "snake_case")]
 pub async fn ai_ask(
     state: State<'_, AppState>,
     question: String,
-    history: Option<Vec<Message>>,
-) -> CmdResult<Answer> {
+    thread_id: Option<i64>,
+) -> CmdResult<AiTurn> {
     // Emergency and medical questions get the fixed answer even before setup checks.
     // Replies follow the language the user typed in; the UI language is only the fallback.
     let ui_lang = blocking(state.inner(), |st| Ok(Lang::load(st))).await?;
     let lang = Lang::of_text(&question, ui_lang);
-    if let Some(a) = coach::guard_answer(&question, lang) {
-        return Ok(a);
-    }
-    let (client, s, _) = ready(state.inner()).await?;
-    let day = today();
-    let share = s.share_conditions;
-    let ctx = blocking(state.inner(), move |st| Ok(context::build(st, day, share)?)).await?;
-    Ok(coach::ask(
-        &client,
-        s.active_model(),
-        &ctx,
-        &question,
-        &history.unwrap_or_default(),
-        lang,
-    )
-    .await?)
+    let answer = match coach::guard_answer(&question, lang) {
+        Some(a) => a,
+        None => {
+            let (client, s, _) = ready(state.inner()).await?;
+            let day = today();
+            let share = s.share_conditions;
+            let (ctx, past) = blocking(state.inner(), move |st| {
+                Ok((
+                    context::build(st, day, share)?,
+                    history::model_history(st, thread_id)?,
+                ))
+            })
+            .await?;
+            coach::ask(&client, s.active_model(), &ctx, &question, &past, lang).await?
+        }
+    };
+    blocking(state.inner(), move |st| {
+        Ok(history::record_ask(st, thread_id, &question, &answer)?)
+    })
+    .await
 }
 
+/// Asks for a plan change in thread `thread_id` (a new thread when absent) and stores the
+/// request and the validated proposal (pending until applied or cancelled).
 #[tauri::command(rename_all = "snake_case")]
 pub async fn ai_propose_plan_change(
     state: State<'_, AppState>,
     request_text: String,
-) -> CmdResult<ProposalOutcome> {
+    thread_id: Option<i64>,
+) -> CmdResult<AiTurn> {
     let (client, s, ui_lang) = ready(state.inner()).await?;
     if !s.proposals_enabled() {
         return Err(CmdError::new(
@@ -433,7 +478,7 @@ pub async fn ai_propose_plan_change(
         Ok((context::build(st, day, share)?, Plan::load(st)?))
     })
     .await?;
-    Ok(coach::propose(
+    let outcome = coach::propose(
         &client,
         s.active_model(),
         &ctx,
@@ -442,23 +487,44 @@ pub async fn ai_propose_plan_change(
         &request_text,
         lang,
     )
-    .await?)
+    .await?;
+    blocking(state.inner(), move |st| {
+        Ok(history::record_proposal(
+            st,
+            thread_id,
+            &request_text,
+            &outcome,
+        )?)
+    })
+    .await
 }
 
-/// Re-validates and saves a confirmed proposal; answers the per-day diff. Does not push to
-/// Garmin.
+/// Re-validates and saves the stored pending proposal `message_id`, records the per-day
+/// diff in it and answers the updated item. Does not push to Garmin.
 #[tauri::command(rename_all = "snake_case")]
 pub async fn ai_apply_proposal(
     app: AppHandle,
     state: State<'_, AppState>,
-    proposal: Value,
-) -> CmdResult<Vec<DayDiff>> {
-    let diff = blocking(state.inner(), move |st| {
-        Ok(ai::proposal::apply(st, &proposal, today())?)
+    message_id: i64,
+) -> CmdResult<AiMessage> {
+    let item = blocking(state.inner(), move |st| {
+        Ok(history::apply_proposal(st, message_id, today())?)
     })
     .await?;
     sync_task::data_changed(&app, "plan");
-    Ok(diff)
+    Ok(item)
+}
+
+/// Marks the stored pending proposal `message_id` as cancelled; answers the updated item.
+#[tauri::command(rename_all = "snake_case")]
+pub async fn ai_proposal_cancel(
+    state: State<'_, AppState>,
+    message_id: i64,
+) -> CmdResult<AiMessage> {
+    blocking(state.inner(), move |st| {
+        Ok(history::cancel_proposal(st, message_id)?)
+    })
+    .await
 }
 
 /// Checks the custom endpoint key's shape and stores it in `custom_ai_key` (mode 0600).
@@ -469,8 +535,7 @@ pub async fn ai_set_custom_key(
     key: String,
 ) -> CmdResult<AiSettingsView> {
     let key = key.trim().to_owned();
-    if key.is_empty() || key.len() > CUSTOM_KEY_MAX || !key.chars().all(|c| c.is_ascii_graphic())
-    {
+    if key.is_empty() || key.len() > CUSTOM_KEY_MAX || !key.chars().all(|c| c.is_ascii_graphic()) {
         return Err(CmdError::invalid("that does not look like an API key"));
     }
     let path = custom_key_path(state.inner());
@@ -480,14 +545,13 @@ pub async fn ai_set_custom_key(
     view(state.inner()).await
 }
 
-/// Deletes the custom endpoint key file and drops the cached weekly review.
+/// Deletes the custom endpoint key file. The AI history stays.
 #[tauri::command(rename_all = "snake_case")]
 pub async fn ai_clear_custom_key(state: State<'_, AppState>) -> CmdResult<AiSettingsView> {
     let path = custom_key_path(state.inner());
     tauri::async_runtime::spawn_blocking(move || keyfile::delete(&path))
         .await
         .map_err(CmdError::internal)??;
-    blocking(state.inner(), |st| Ok(settings::clear_caches(st)?)).await?;
     view(state.inner()).await
 }
 

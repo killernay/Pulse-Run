@@ -1,17 +1,16 @@
-//! AI settings and caches, kept in the `settings` table. API keys are not here; they live
-//! in their own mode-0600 files ([`crate::keyfile`]).
+//! AI settings and the model-list cache, kept in the `settings` table. API keys are not
+//! here; they live in their own mode-0600 files ([`crate::keyfile`]). Weekly reviews are in
+//! [`crate::history`].
 
-use chrono::{DateTime, NaiveDate, TimeDelta, Utc};
+use chrono::{DateTime, TimeDelta, Utc};
 use serde::{Deserialize, Serialize};
 use store::Store;
 
 use crate::client::{BASE_URL, Provider, custom_base_url};
-use crate::coach::WeeklyReview;
 use crate::models::{DEFAULT_MODEL, ModelInfo};
 use crate::{Error, Result};
 
 pub const SETTINGS_KEY: &str = "ai_settings";
-pub const WEEKLY_REVIEW_KEY: &str = "ai_weekly_review";
 pub const MODELS_KEY: &str = "ai_models_cache";
 /// How long the model list is reused before it is fetched again.
 pub const MODELS_MAX_AGE: TimeDelta = TimeDelta::hours(24);
@@ -147,59 +146,6 @@ impl AiSettings {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-struct CachedReview {
-    date: String,
-    #[serde(default)]
-    provider: Provider,
-    model: String,
-    share_conditions: bool,
-    #[serde(default)]
-    lang: crate::Lang,
-    review: WeeklyReview,
-}
-
-/// Today's review if one was generated with the same provider, model, sharing and language.
-pub fn cached_review(
-    store: &Store,
-    today: NaiveDate,
-    s: &AiSettings,
-    lang: crate::Lang,
-) -> Result<Option<WeeklyReview>> {
-    let Ok(Some(c)) = store.setting::<CachedReview>(WEEKLY_REVIEW_KEY) else {
-        return Ok(None);
-    };
-    let hit = c.date == today.format("%Y-%m-%d").to_string()
-        && c.provider == s.provider
-        && c.model == s.active_model()
-        && c.share_conditions == s.share_conditions
-        && c.lang == lang;
-    Ok(hit.then_some(WeeklyReview {
-        cached: true,
-        ..c.review
-    }))
-}
-
-pub fn store_review(
-    store: &Store,
-    today: NaiveDate,
-    s: &AiSettings,
-    lang: crate::Lang,
-    review: &WeeklyReview,
-) -> Result<()> {
-    Ok(store.set_setting(
-        WEEKLY_REVIEW_KEY,
-        &CachedReview {
-            date: today.format("%Y-%m-%d").to_string(),
-            provider: s.provider,
-            model: s.active_model().to_owned(),
-            share_conditions: s.share_conditions,
-            lang,
-            review: review.clone(),
-        },
-    )?)
-}
-
 /// The cached model list.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ModelsCache {
@@ -219,10 +165,4 @@ impl ModelsCache {
     pub fn save(&self, store: &Store) -> Result<()> {
         Ok(store.set_setting(MODELS_KEY, self)?)
     }
-}
-
-/// Drops every AI cache (used when the key is cleared).
-pub fn clear_caches(store: &Store) -> Result<()> {
-    store.delete_setting(WEEKLY_REVIEW_KEY)?;
-    Ok(())
 }

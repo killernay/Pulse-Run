@@ -28,11 +28,7 @@ function useSetLanguage() {
       applyLang(lang);
       return api.uiLanguageSet(lang);
     },
-    onSuccess: (lang) => {
-      qc.setQueryData(LANG_KEY, lang);
-      // Today's AI review is cached per language: fetch the one for the new language.
-      void qc.invalidateQueries({ queryKey: ['aiWeeklyReview'] });
-    },
+    onSuccess: (lang) => qc.setQueryData(LANG_KEY, lang),
   });
 }
 

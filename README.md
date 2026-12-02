@@ -7,13 +7,13 @@ plan for runners with atrial fibrillation (AF).
 
 ## Download
 
-[![Download for Mac (Apple Silicon, M1 or newer)](https://img.shields.io/badge/Download-Mac%20Apple%20Silicon%20(M1%20or%20newer)-FF5A1F?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/killernay/Pulse-Run/releases/download/v0.2.1/Pulse.Run_0.2.1_aarch64.dmg)
-[![Download for Mac (Intel)](https://img.shields.io/badge/Download-Mac%20Intel-555555?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/killernay/Pulse-Run/releases/download/v0.2.1/Pulse.Run_0.2.1_x64.dmg)
+[![Download for Mac (Apple Silicon, M1 or newer)](https://img.shields.io/badge/Download-Mac%20Apple%20Silicon%20(M1%20or%20newer)-FF5A1F?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/killernay/Pulse-Run/releases/download/v0.3.0/Pulse.Run_0.3.0_aarch64.dmg)
+[![Download for Mac (Intel)](https://img.shields.io/badge/Download-Mac%20Intel-555555?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/killernay/Pulse-Run/releases/download/v0.3.0/Pulse.Run_0.3.0_x64.dmg)
 
-[![Download for Windows](https://img.shields.io/badge/Download-Windows%2010%2F11-0078D4?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/killernay/Pulse-Run/releases/download/v0.2.1/Pulse.Run_0.2.1_x64-setup.exe)
-[![Download for Linux (.deb)](https://img.shields.io/badge/Download-Linux%20.deb-E95420?style=for-the-badge&logo=ubuntu&logoColor=white)](https://github.com/killernay/Pulse-Run/releases/download/v0.2.1/Pulse.Run_0.2.1_amd64.deb)
+[![Download for Windows](https://img.shields.io/badge/Download-Windows%2010%2F11-0078D4?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/killernay/Pulse-Run/releases/download/v0.3.0/Pulse.Run_0.3.0_x64-setup.exe)
+[![Download for Linux (.deb)](https://img.shields.io/badge/Download-Linux%20.deb-E95420?style=for-the-badge&logo=ubuntu&logoColor=white)](https://github.com/killernay/Pulse-Run/releases/download/v0.3.0/Pulse.Run_0.3.0_amd64.deb)
 
-Click the button for your computer; the file downloads straight away. Version 0.2.1 ·
+Click the button for your computer; the file downloads straight away. Version 0.3.0 ·
 [all files and older versions](https://github.com/killernay/Pulse-Run/releases)
 
 กดปุ่มตามเครื่องของคุณ ไฟล์จะดาวน์โหลดทันที
@@ -98,7 +98,8 @@ can get back to exercising safely, the way I did.
 - มีแผนซ้อม AF Base และส่ง workouts เข้าปฏิทิน Garmin ได้ (ต้องล็อกอินด้วยอีเมล + รหัสผ่าน เพราะ Personal API key อ่านได้อย่างเดียว)
 - เลือกกีฬาหลักเป็นวิ่งหรือปั่นได้ (ตอนตั้งค่าครั้งแรก หรือ ตั้งค่า → กีฬา) แผนปั่นต้องมีโซน HR สำหรับการปั่นในโปรไฟล์ก่อน
   **การปั่นยังเป็นรุ่นทดลอง** จนกว่าจะได้ทดสอบกับข้อมูลการปั่นจริงจาก Garmin และ **Garmin Edge ไม่มีเซนเซอร์ HR ในตัว** ต้องใส่สายคาดอกหรือนาฬิกาที่ส่งค่า HR
-- สร้างรายงานสำหรับแพทย์ (พิมพ์หรือบันทึกเป็น PDF) และมี AI โค้ชแบบไม่บังคับ ใช้ OpenRouter key ของคุณเอง
+- สร้างรายงานสำหรับแพทย์ (พิมพ์หรือบันทึกเป็น PDF) และมี AI โค้ชแบบไม่บังคับ ใช้ OpenRouter key ของคุณเอง ที่หน้า **AI โค้ช**
+  แชทและสรุปรายสัปดาห์ถูกเก็บใน `pulse.db` ในเครื่องนี้ (ส่งข้อความเก่าที่ปลอดภัยไปเป็นบริบทได้ไม่เกิน 6 ข้อความล่าสุด) ลบได้ที่หน้า AI โค้ช
 - นำเข้าข้อมูล Apple Health ด้วยมือได้ (ไฟล์ export.zip จากแอปสุขภาพบน iPhone) ที่ ตั้งค่า → นำเข้าข้อมูล ส่วนการซิงก์อัตโนมัติจาก iPhone ยังไม่เปิดให้ใช้
 - ข้อมูลทั้งหมดเก็บในเครื่องนี้เท่านั้น สลับภาษาไทย/อังกฤษได้ที่ ตั้งค่า → การแสดงผล
 - ไม่ใช่อุปกรณ์การแพทย์และไม่ใช่คำแนะนำทางการแพทย์ ปรึกษาแพทย์โรคหัวใจของคุณก่อนเริ่มหรือปรับการซ้อม
@@ -186,7 +187,8 @@ medical conditions into account, instead of being one generic program for health
 - **Doctor report**: a 30- or 90-day summary (exercise dose, sessions, rhythm, vitals, lab results,
   proposed adjustments, questions, space for clinician notes) to print or save as PDF.
 - **AI coach (optional)**: weekly review, questions, and proposed plan changes through
-  [OpenRouter](https://openrouter.ai) with your own API key. The app works fully without it.
+  [OpenRouter](https://openrouter.ai) with your own API key, on its own page with saved chats and
+  past reviews. The app works fully without it.
 - **Menu-bar tray**: today's readiness, "Sync now", "Open Pulse Run", "Quit". Closing the window
   keeps the app running in the menu bar.
 - **Low-readiness notification**: at most once a day, when today's Garmin Training Readiness is
@@ -356,7 +358,7 @@ Anthropic or Google directly, does **not** work. Without an OpenRouter key the A
 
 ## Using Pulse Run
 
-The sidebar has five pages; ⌘1 to ⌘5 switch between them. The sync status is at the bottom of the
+The sidebar has six pages; ⌘1 to ⌘6 switch between them. The sync status is at the bottom of the
 sidebar.
 
 ### Today
@@ -404,16 +406,27 @@ visit, and blank fields for clinician notes.
 Needs an OpenRouter key; see
 [Step 5: Set up the AI coach](#step-5-optional-set-up-the-ai-coach-with-openrouter).
 
-Then use the **AI weekly review** card on the Today page (one review per day is kept, so it does
-not cost again) and **Ask the coach**:
+The **AI coach** page (sidebar, between Plan and Doctor report) has two views:
 
-- **Ask**: questions about training, recovery or running form. Questions about chest pain,
-  fainting or palpitations at rest get a fixed safety message; questions about ECGs, medication,
-  diagnosis or lab results are refused.
-- **Adjust plan**: the coach proposes changes; the app checks every proposal (HR cap, workouts
-  from the library, dates within the next 28 days, at most 7 changes) before you can apply it.
-  Proposals are **never applied or sent to the watch automatically**: you click
-  **Apply changes**, and then **Send to Garmin** separately.
+- **Chat**: your saved conversations on the left (**New chat** starts one; the trash icon deletes
+  one) and the selected conversation on the right. Enter sends, Shift+Enter adds a line.
+  - **Ask**: questions about training, recovery or running form. Questions about chest pain,
+    fainting or palpitations at rest get a fixed safety message; questions about ECGs, medication,
+    diagnosis or lab results are refused.
+  - **Adjust plan**: the coach proposes changes; the app checks every proposal (HR cap, workouts
+    from the library, dates within the next 28 days, at most 7 changes) before you can apply it.
+    Proposals are **never applied or sent to the watch automatically**: you click
+    **Apply changes**, and then **Send to Garmin** separately. A saved proposal keeps whether you
+    applied or cancelled it.
+- **Weekly reviews**: **Generate review** (or **Regenerate**) and every review generated so far,
+  newest first. Reopening a day's review with the same model costs nothing.
+
+The Today page shows the latest review's highlights and **Open AI coach**.
+
+Chats and reviews are saved in `pulse.db` on this computer and stay there when you remove the key.
+With each question, at most the last 6 messages of that conversation are sent as context, leaving
+out refused and safety-message turns. **Delete AI history** on the AI coach page deletes every
+chat and review.
 
 The coach explains and suggests; every safety number (HR caps, readiness gating, plan values)
 comes from the app's own code.
@@ -481,7 +494,7 @@ Contact: [chanon@ngernthongdee.co.th](mailto:chanon@ngernthongdee.co.th)
 
   | File | Contents |
   |---|---|
-  | `pulse.db` | SQLite database: synced Garmin data, imported Apple Health data, profile, plan, lab results, settings |
+  | `pulse.db` | SQLite database: synced Garmin data, imported Apple Health data, profile, plan, lab results, settings, AI coach chats and weekly reviews |
   | `garmin_tokens.json` | Garmin sign-in tokens and Personal API key (mode 0600 on macOS/Linux) |
   | `openrouter_key` | OpenRouter API key, only if you set up the AI coach (mode 0600 on macOS/Linux) |
 
@@ -490,7 +503,8 @@ Contact: [chanon@ngernthongdee.co.th](mailto:chanon@ngernthongdee.co.th)
   coach, to **OpenRouter**. There is no analytics or telemetry.
 - What the AI coach sends (only after you allow it): computed readiness, recovery, resting HR, HRV
   and sleep for the last 7 days; a summary of your last 3 runs and weekly exercise minutes; your
-  plan for the next 7 days and your HR zones; and the questions you type. It never sends your name,
+  plan for the next 7 days and your HR zones; and the questions you type, with at most the last 6
+  messages of that conversation as context (refused and safety-message turns are never resent). It never sends your name,
   birth date, condition or medication names, lab results, ECG results, GPS location or activity
   names. The one exception is **Check-up report upload**: when you press **Read the values with
   AI**, the results table of that report (without its header) is sent once to extract the values.
@@ -499,7 +513,8 @@ Contact: [chanon@ngernthongdee.co.th](mailto:chanon@ngernthongdee.co.th)
   Retention; you can also turn ZDR on for your account at
   [openrouter.ai/settings/privacy](https://openrouter.ai/settings/privacy).
 - **Disconnect Garmin** (Settings → Garmin) deletes the token file; synced data stays.
-  **Remove key** (Settings → AI coach) deletes the OpenRouter key.
+  **Remove key** (Settings → AI coach) deletes the OpenRouter key; saved AI chats and reviews stay
+  until you press **Delete AI history** on the AI coach page.
 
 ### Delete all data
 
