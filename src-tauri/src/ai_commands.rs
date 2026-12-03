@@ -163,7 +163,8 @@ fn valid_model_id(m: &str) -> bool {
 }
 
 /// Saves the user's choices. A new custom URL or model clears the proposal test result;
-/// a new destination host clears consent (see [`AiSettings::edited`]).
+/// a new destination host keeps consent only if the user consented to it before (see
+/// [`AiSettings::edited`]).
 #[tauri::command(rename_all = "snake_case")]
 pub async fn ai_settings_set(
     state: State<'_, AppState>,
@@ -187,6 +188,7 @@ pub async fn ai_settings_set(
             proposals_supported: None,
             share_conditions,
             consent,
+            consented_hosts: Default::default(),
         })?;
         Ok(next.save(st)?)
     })

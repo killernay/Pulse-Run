@@ -851,6 +851,7 @@
       "keyCheckedUnlimited": "Key works · no spending limit",
       "keyChecked": "Key works · ${{remaining}} limit left",
       "consentLabel": "Allow sending summary data to AI",
+      "consentAllow": "Allow and start using the AI coach",
       "consentTitle": "Before you enable: what gets sent to OpenRouter",
       "consentSent1": "Readiness, recovery, resting HR, HRV and sleep for the last 7 days (computed values)",
       "consentSent2": "Summary of your last 3 runs (time, distance, HR and form metrics) and weekly exercise minutes",

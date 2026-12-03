@@ -2,6 +2,8 @@
 //! here; they live in their own mode-0600 files ([`crate::keyfile`]). Weekly reviews are in
 //! [`crate::history`].
 
+use std::collections::BTreeSet;
+
 use chrono::{DateTime, TimeDelta, Utc};
 use serde::{Deserialize, Serialize};
 use store::Store;
@@ -34,8 +36,12 @@ pub struct AiSettings {
     pub proposals_supported: Option<bool>,
     /// Send the generic condition flags (`af`, `beta_blocker`, `anticoagulant`).
     pub share_conditions: bool,
-    /// The user accepted the first-use explanation of what is sent, and where.
+    /// The user accepted the first-use explanation of what is sent, and where: consent for
+    /// the current destination host.
     pub consent: bool,
+    /// Every destination host the user has consented to, so switching back to one does
+    /// not ask again. Older settings lack it; their `consent` covers the current host.
+    pub consented_hosts: BTreeSet<String>,
 }
 
 impl Default for AiSettings {
@@ -48,6 +54,7 @@ impl Default for AiSettings {
             proposals_supported: None,
             share_conditions: false,
             consent: false,
+            consented_hosts: BTreeSet::new(),
         }
     }
 }
@@ -106,10 +113,11 @@ impl AiSettings {
         }
     }
 
-    /// The settings after the user's edit `next` (whose `proposals_supported` is ignored).
-    /// The custom URL is validated and normalized. A new custom URL or model clears the
-    /// proposal test result, and a new destination host (provider switch or another custom
-    /// host) clears consent, since consent names the host.
+    /// The settings after the user's edit `next` (whose `proposals_supported` and
+    /// `consented_hosts` are ignored). The custom URL is validated and normalized. A new
+    /// custom URL or model clears the proposal test result. Consent names the host: a new
+    /// destination host (provider switch or another custom host) is consented only if the
+    /// user consented to it before; on the same host, `next.consent` adds or withdraws it.
     pub fn edited(&self, mut next: AiSettings) -> Result<AiSettings> {
         next.custom_base_url = match next.custom_base_url.trim() {
             "" => String::new(),
@@ -129,9 +137,21 @@ impl AiSettings {
         } else {
             None
         };
-        if next.destination_host() != self.destination_host() {
-            next.consent = false;
+        let mut hosts = self.consented_hosts.clone();
+        if self.consent {
+            hosts.extend(self.destination_host());
         }
+        let host = next.destination_host();
+        if host != self.destination_host() {
+            next.consent = host.as_ref().is_some_and(|h| hosts.contains(h));
+        } else if let Some(h) = host {
+            if next.consent {
+                hosts.insert(h);
+            } else {
+                hosts.remove(&h);
+            }
+        }
+        next.consented_hosts = hosts;
         Ok(next)
     }
 

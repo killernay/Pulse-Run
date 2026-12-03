@@ -505,7 +505,7 @@ fn editing_url_or_model_clears_the_test_and_a_new_host_clears_consent() {
     assert_eq!(host.proposals_supported, None);
     assert!(!host.consent);
 
-    // Switching provider keeps both configurations but asks for consent again.
+    // Switching provider keeps both configurations; OpenRouter was never consented to.
     let or = s
         .edited(AiSettings {
             provider: Provider::OpenRouter,
@@ -515,6 +515,54 @@ fn editing_url_or_model_clears_the_test_and_a_new_host_clears_consent() {
     assert_eq!(or.custom_base_url, "https://api.openai.com/v1");
     assert_eq!(or.active_model(), ai::models::DEFAULT_MODEL);
     assert!(or.proposals_enabled() && !or.consent);
+
+    // Consent is remembered per host: consent to OpenRouter, switch away and back.
+    let or_ok = or
+        .edited(AiSettings {
+            consent: true,
+            ..or.clone()
+        })
+        .unwrap();
+    assert!(or_ok.consent);
+    let back_to_custom = or_ok
+        .edited(AiSettings {
+            provider: Provider::Custom,
+            ..or_ok.clone()
+        })
+        .unwrap();
+    assert!(
+        back_to_custom.consent,
+        "api.openai.com was consented before"
+    );
+    let back_to_or = back_to_custom
+        .edited(AiSettings {
+            provider: Provider::OpenRouter,
+            ..back_to_custom.clone()
+        })
+        .unwrap();
+    assert!(back_to_or.consent, "openrouter.ai was consented before");
+
+    // Withdrawing consent on a host forgets it, so switching back asks again.
+    let withdrawn = back_to_or
+        .edited(AiSettings {
+            consent: false,
+            ..back_to_or.clone()
+        })
+        .unwrap();
+    assert!(!withdrawn.consent);
+    let away = withdrawn
+        .edited(AiSettings {
+            provider: Provider::Custom,
+            ..withdrawn.clone()
+        })
+        .unwrap();
+    let returned = away
+        .edited(AiSettings {
+            provider: Provider::OpenRouter,
+            ..away.clone()
+        })
+        .unwrap();
+    assert!(away.consent && !returned.consent);
 
     // A test result for settings that changed meanwhile is dropped.
     let mut stale = model.clone();

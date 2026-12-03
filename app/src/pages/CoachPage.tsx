@@ -6,6 +6,7 @@ import { api, errorText, type AiAnswer, type AiItem, type AiThread, type AiTurn 
 import { CardHeader } from '../components/exercise/shared';
 import { localToday } from '../components/TrainingTab';
 import { AiSetupCard } from '../features/ai/AiCoachCard';
+import { AiConsentCard } from '../features/ai/AiSettingsSection';
 import { Markdown } from '../features/ai/Markdown';
 import { AppliedNotice, ProposalDiff } from '../features/ai/ProposalDiff';
 import { aiErrors, fmtMeta } from '../features/ai/format';
@@ -349,7 +350,9 @@ export function CoachPage({ onOpenSettings }: { onOpenSettings: (section?: strin
   if (!settings.data) return null;
   return (
     <div className="ai-page">
-      {!ready && <AiSetupCard configured={settings.data.configured} onOpenSettings={onOpenSettings} />}
+      {!ready && (settings.data.configured
+        ? <AiConsentCard settings={settings.data} />
+        : <AiSetupCard configured={false} onOpenSettings={onOpenSettings} />)}
       <div className="ai-page-bar">
         <div className="segmented" role="radiogroup" aria-label={t('ai.page.view')}>
           {(['chat', 'reviews'] as const).map((v) => (

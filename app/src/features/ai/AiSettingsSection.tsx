@@ -365,6 +365,38 @@ function ConsentNotice({ settings }: { settings: AiSettings }) {
   );
 }
 
+/**
+ * The consent box for the current destination, shown on the AI coach page when the key is
+ * set and only consent is missing, so the user can start without going to Settings.
+ */
+export function AiConsentCard({ settings }: { settings: AiSettings }) {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const allow = useMutation({
+    mutationFn: () =>
+      api.aiSettingsSet({
+        provider: settings.provider,
+        model: settings.model,
+        custom_base_url: settings.custom_base_url,
+        custom_model: settings.custom_model,
+        share_conditions: settings.share_conditions,
+        consent: true,
+      }),
+    onSuccess: (next) => qc.setQueryData(['aiSettings'], next),
+  });
+  return (
+    <section className="chart-card" aria-labelledby="ai-consent-title">
+      <ConsentNotice settings={settings} />
+      <div className="ai-actions">
+        <button type="button" className="btn-primary" disabled={allow.isPending} aria-busy={allow.isPending} onClick={() => allow.mutate()}>
+          {t('ai.settings.consentAllow')}
+        </button>
+      </div>
+      {allow.isError && <p className="status-bad" role="alert">{errorText(allow.error, aiErrors())}</p>}
+    </section>
+  );
+}
+
 function ProposalsStatus({ supported }: { supported: boolean | null }) {
   const { t } = useTranslation();
   if (supported === true) return <div className="field-help status-good">{t('ai.settings.proposalsOn')}</div>;
