@@ -7,13 +7,13 @@ plan for runners with atrial fibrillation (AF).
 
 ## Download
 
-[![Download for Mac (Apple Silicon, M1 or newer)](https://img.shields.io/badge/Download-Mac%20Apple%20Silicon%20(M1%20or%20newer)-FF5A1F?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/killernay/Pulse-Run/releases/download/v0.3.1/Pulse.Run_0.3.1_aarch64.dmg)
-[![Download for Mac (Intel)](https://img.shields.io/badge/Download-Mac%20Intel-555555?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/killernay/Pulse-Run/releases/download/v0.3.1/Pulse.Run_0.3.1_x64.dmg)
+[![Download for Mac (Apple Silicon, M1 or newer)](https://img.shields.io/badge/Download-Mac%20Apple%20Silicon%20(M1%20or%20newer)-FF5A1F?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/killernay/Pulse-Run/releases/download/v0.4.0/Pulse.Run_0.4.0_aarch64.dmg)
+[![Download for Mac (Intel)](https://img.shields.io/badge/Download-Mac%20Intel-555555?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/killernay/Pulse-Run/releases/download/v0.4.0/Pulse.Run_0.4.0_x64.dmg)
 
-[![Download for Windows](https://img.shields.io/badge/Download-Windows%2010%2F11-0078D4?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/killernay/Pulse-Run/releases/download/v0.3.1/Pulse.Run_0.3.1_x64-setup.exe)
-[![Download for Linux (.deb)](https://img.shields.io/badge/Download-Linux%20.deb-E95420?style=for-the-badge&logo=ubuntu&logoColor=white)](https://github.com/killernay/Pulse-Run/releases/download/v0.3.1/Pulse.Run_0.3.1_amd64.deb)
+[![Download for Windows](https://img.shields.io/badge/Download-Windows%2010%2F11-0078D4?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/killernay/Pulse-Run/releases/download/v0.4.0/Pulse.Run_0.4.0_x64-setup.exe)
+[![Download for Linux (.deb)](https://img.shields.io/badge/Download-Linux%20.deb-E95420?style=for-the-badge&logo=ubuntu&logoColor=white)](https://github.com/killernay/Pulse-Run/releases/download/v0.4.0/Pulse.Run_0.4.0_amd64.deb)
 
-Click the button for your computer; the file downloads straight away. Version 0.3.1 ·
+Click the button for your computer; the file downloads straight away. Version 0.4.0 ·
 [all files and older versions](https://github.com/killernay/Pulse-Run/releases)
 
 กดปุ่มตามเครื่องของคุณ ไฟล์จะดาวน์โหลดทันที
