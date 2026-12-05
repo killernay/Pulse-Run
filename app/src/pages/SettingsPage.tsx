@@ -236,7 +236,7 @@ function ImportSection() {
   const { data: labs } = useQuery({ queryKey: ['labSummary'], queryFn: api.labSummary });
   const flagged = labs?.results.filter((r) => r.flag).length ?? 0;
   return (
-    <section className="chart-card">
+    <section className="chart-card" id="import-data" tabIndex={-1} style={{ outline: 'none' }}>
       <CardHeader icon={<Upload size={18} color="var(--text-muted)" />} title={t('settings.import.title')} />
       <ImportRow
         icon={<FileHeart size={16} aria-hidden />}

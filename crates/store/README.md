@@ -17,7 +17,7 @@ let store = store::Store::open(app_data_dir.join("pulse-run.sqlite"))?;
 - Columns ending in `*_json` are exposed as `serde_json::Value`. Settings are read and written as any serde type.
 - `ActivityKind` and `PlanKind` are enums. The database stores them as lowercase text and enforces the allowed values with `CHECK` constraints.
 
-## Schema (v1)
+## Schema (v5)
 
 | Table | Key | Columns |
 |---|---|---|
@@ -28,6 +28,7 @@ let store = store::Store::open(app_data_dir.join("pulse-run.sqlite"))?;
 | `sleep_night` | `(source, night)` | `night` = the evening the night starts; `start_utc`, `end_utc`, `total_s`, `deep_s`, `light_s`, `rem_s`, `awake_s`, `score`, `avg_hr`, `avg_hrv` |
 | `sleep_stage` | indexed `(source, night, start_utc)` | `stage`, `start_utc`, `end_utc` |
 | `ecg` | `recorded_local` | `classification`, `avg_hr`, `source`, `device` |
+| `ecg_waveform` (v5) | `recorded_local` → `ecg(recorded_local)` | `lead`, `sample_rate_hz`, `unit`, `samples` (BLOB: little-endian `f32`, in `unit`). Deleted with its `ecg` row |
 | `lab_result` | `(test_key, collected_on)` | `name`, `value`, `unit`, `ref_low`, `ref_high`, `source`, `ord` |
 | `lab_panel` | `collected_on` | `source`, `notes_json` |
 | `workout_template` | `key` | `name`, `description`, `steps_json`, `garmin_workout_id`, `garmin_description`, `sport` (run\|ride) |
@@ -46,7 +47,7 @@ Indexes:
 - `sleep_stage(source, night, start_utc)`
 - `sync_log(source, at)`
 
-Laps and HR zones are deleted automatically when their activity is deleted, and AI messages when their thread is deleted (`ON DELETE CASCADE`).
+Laps and HR zones are deleted automatically when their activity is deleted, an ECG waveform when its `ecg` row is deleted, and AI messages when their thread is deleted (`ON DELETE CASCADE`).
 
 ## API
 
@@ -56,7 +57,7 @@ Laps and HR zones are deleted automatically when their activity is deleted, and 
 | Activities | `upsert_activity`, `activity`, `activities_range(from_local, to_local, kinds?)`, `activities_missing_detail(since, refetch_since?)` |
 | Activity detail | `replace_laps`, `replace_hr_zones`, `laps_for`, `hr_zones_for` |
 | Sleep | `upsert_sleep_night(night, keep_longer) -> bool`, `replace_sleep_stages`, `sleep_stages_for`, `latest_sleep(on_or_before)`, `sleep_nights_range` |
-| ECG | `upsert_ecg`, `latest_ecg`, `ecg_range` |
+| ECG | `upsert_ecg`, `ecg(recorded_local)`, `latest_ecg`, `ecg_range`, `upsert_ecg_recording(ecg, waveform?)` (one transaction; `None` keeps a stored waveform), `upsert_ecg_waveform`, `ecg_waveform(recorded_local)`, `ecg_list(limit)` (newest first, with `has_waveform`) |
 | Labs | `upsert_lab_result`, `upsert_lab_panel`, `lab_results_all`, `lab_panels_all` |
 | Workouts | `upsert_workout_template`, `set_garmin_workout`, `workout_template`, `workout_templates`, `delete_workout_template` |
 | Plan | `upsert_plan_day`, `plan_day`, `plan_range`, `delete_plan_day`, `replace_plan` (one transaction) |

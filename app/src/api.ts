@@ -11,6 +11,8 @@ import { listen } from '@tauri-apps/api/event';
 import { open } from '@tauri-apps/plugin-dialog';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import i18n, { isLang, type Lang } from './i18n';
+import { ecgGroup } from './features/ecg/ecg';
+import { SYNTHETIC_RATE_HZ, syntheticEcg } from './features/ecg/synthetic';
 
 // ── Shared ───────────────────────────────────────────────────────────────────
 
@@ -435,6 +437,29 @@ export interface Recovery {
   sleep_nights: SleepNight[];
 }
 
+// ── ECG viewer ───────────────────────────────────────────────────────────────
+
+export interface EcgListItem {
+  /** Local time of the recording (same key as `TodayData.latest_ecg.recorded_at`). */
+  recorded_at: string;
+  /** Apple's classification, as exported. */
+  classification: string;
+  device: string | null;
+  /** False for recordings imported before waveforms were stored: import the Apple Health export again. */
+  has_waveform: boolean;
+}
+
+export interface EcgWaveform {
+  recorded_at: string;
+  classification: string;
+  /** e.g. "Lead I". */
+  lead: string;
+  sample_rate_hz: number;
+  /** Unit of `samples`, e.g. "µV". */
+  unit: string;
+  samples: number[];
+}
+
 // ── Plan (pulse_core::plan) ──────────────────────────────────────────────────
 
 export interface PlanDay {
@@ -829,6 +854,7 @@ const ERROR_CODES = [
   'no_mfa_pending',
   'network',
   'no_ride_zones',
+  'not_found',
 ] as const;
 type ErrorCode = (typeof ERROR_CODES)[number];
 const isErrorCode = (c: string): c is ErrorCode => (ERROR_CODES as readonly string[]).includes(c);
@@ -939,6 +965,11 @@ export const api = {
     call<null>('efficiency_tag_set', { activity_id: activityId, strength }),
   doctorReport: (days: number) => call<DoctorReport>('doctor_report', { days }),
   recovery: (days: number) => call<Recovery>('recovery', { days }),
+
+  /** Apple Watch ECG recordings, newest first. */
+  ecgList: (limit?: number) => call<EcgListItem[]>('ecg_list', { limit }),
+  /** One recording's samples; rejects with code `not_found` when none are stored. */
+  ecgWaveform: (recordedAt: string) => call<EcgWaveform>('ecg_waveform', { recorded_at: recordedAt }),
 
   planGet: () => call<PlanData>('plan_get'),
   planPushGarmin: () => call<PushResult>('plan_push_garmin'),
@@ -1117,6 +1148,31 @@ function startMockSync(): SyncStart {
   return { status: 'started' };
 }
 
+const MOCK_ECG_CLASSES = ['Atrial Fibrillation', 'Sinus Rhythm', 'Sinus Rhythm', 'Atrial Fibrillation', 'Inconclusive', 'Sinus Rhythm', 'Atrial Fibrillation', 'Atrial Fibrillation', 'Sinus Rhythm', 'Atrial Fibrillation', 'Sinus Rhythm', 'Atrial Fibrillation', 'Sinus Rhythm', 'Atrial Fibrillation'];
+
+function hashString(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+
+/**
+ * Synthetic recordings, newest first. `?ecg=empty` lists none; `?ecg=nowaveform` lists recordings
+ * imported before waveforms were stored; otherwise the three oldest lack a waveform.
+ */
+function mockEcgList(): EcgListItem[] {
+  const mode = new URLSearchParams(window.location.search).get('ecg');
+  if (mode === 'empty') return [];
+  const base = new Date();
+  base.setHours(7, 30, 0, 0);
+  return MOCK_ECG_CLASSES.map((classification, i) => ({
+    recorded_at: localIso(new Date(base.getTime() - (i * 3 + 1) * 86_400_000 + (i % 3) * 3_600_000)),
+    classification,
+    device: 'Watch7,9',
+    has_waveform: mode !== 'nowaveform' && i < MOCK_ECG_CLASSES.length - 3,
+  }));
+}
+
 async function devFallback(cmd: string, args: Record<string, unknown>): Promise<unknown> {
   const s = mockState();
   switch (cmd) {
@@ -1129,6 +1185,21 @@ async function devFallback(cmd: string, args: Record<string, unknown>): Promise<
     case 'lab_report_extract':
     case 'lab_report_save':
       return needsApp(cmd);
+    case 'ecg_list':
+      return mockEcgList().slice(0, typeof args.limit === 'number' ? args.limit : undefined);
+    case 'ecg_waveform': {
+      const item = mockEcgList().find((e) => e.recorded_at === args.recorded_at);
+      if (!item?.has_waveform) throw new ApiError('not_found', `no ECG waveform at ${String(args.recorded_at)}`);
+      await delay(120);
+      return {
+        recorded_at: item.recorded_at,
+        classification: item.classification,
+        lead: 'Lead I',
+        sample_rate_hz: SYNTHETIC_RATE_HZ,
+        unit: 'µV',
+        samples: syntheticEcg(hashString(item.recorded_at), ecgGroup(item.classification) === 'af'),
+      } satisfies EcgWaveform;
+    }
     case 'lab_report_extensions':
       return ['pdf', 'jpg', 'jpeg', 'png'];
     case 'onboarding_status':

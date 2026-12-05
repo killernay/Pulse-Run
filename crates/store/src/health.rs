@@ -1,9 +1,10 @@
 //! ECG recordings and lab results.
 
-use rusqlite::{OptionalExtension, Row, params};
+use rusqlite::types::Type;
+use rusqlite::{Connection, OptionalExtension, Row, params};
 
 use crate::types::json_col;
-use crate::{Ecg, LabPanel, LabResult, PREFIX_END, Result, Store};
+use crate::{Ecg, EcgListItem, EcgWaveform, LabPanel, LabResult, PREFIX_END, Result, Store};
 
 fn ecg_from_row(r: &Row<'_>) -> rusqlite::Result<Ecg> {
     Ok(Ecg {
@@ -15,25 +16,118 @@ fn ecg_from_row(r: &Row<'_>) -> rusqlite::Result<Ecg> {
     })
 }
 
+fn put_ecg(conn: &Connection, e: &Ecg) -> Result<()> {
+    conn.prepare_cached(
+        "INSERT INTO ecg (recorded_local, classification, avg_hr, source, device)
+         VALUES (?1, ?2, ?3, ?4, ?5)
+         ON CONFLICT (recorded_local) DO UPDATE SET
+             classification = excluded.classification, avg_hr = excluded.avg_hr,
+             source = excluded.source, device = excluded.device",
+    )?
+    .execute(params![
+        e.recorded_local,
+        e.classification,
+        e.avg_hr,
+        e.source,
+        e.device
+    ])?;
+    Ok(())
+}
+
+fn put_waveform(conn: &Connection, w: &EcgWaveform) -> Result<()> {
+    let mut blob = Vec::with_capacity(w.samples.len() * 4);
+    for v in &w.samples {
+        blob.extend_from_slice(&v.to_le_bytes());
+    }
+    conn.prepare_cached(
+        "INSERT INTO ecg_waveform (recorded_local, lead, sample_rate_hz, unit, samples)
+         VALUES (?1, ?2, ?3, ?4, ?5)
+         ON CONFLICT (recorded_local) DO UPDATE SET
+             lead = excluded.lead, sample_rate_hz = excluded.sample_rate_hz,
+             unit = excluded.unit, samples = excluded.samples",
+    )?
+    .execute(params![
+        w.recorded_local,
+        w.lead,
+        w.sample_rate_hz,
+        w.unit,
+        blob
+    ])?;
+    Ok(())
+}
+
 impl Store {
-    /// Inserts or overwrites the recording at `recorded_local`.
+    /// Inserts or overwrites the recording at `recorded_local`. A stored waveform is kept.
     pub fn upsert_ecg(&self, e: &Ecg) -> Result<()> {
-        self.conn
-            .prepare_cached(
-                "INSERT INTO ecg (recorded_local, classification, avg_hr, source, device)
-                 VALUES (?1, ?2, ?3, ?4, ?5)
-                 ON CONFLICT (recorded_local) DO UPDATE SET
-                     classification = excluded.classification, avg_hr = excluded.avg_hr,
-                     source = excluded.source, device = excluded.device",
-            )?
-            .execute(params![
-                e.recorded_local,
-                e.classification,
-                e.avg_hr,
-                e.source,
-                e.device
-            ])?;
+        put_ecg(&self.conn, e)
+    }
+
+    /// Inserts or overwrites the recording and, when given, replaces its waveform, in one
+    /// transaction. `None` keeps a waveform stored earlier.
+    pub fn upsert_ecg_recording(&self, e: &Ecg, w: Option<&EcgWaveform>) -> Result<()> {
+        let tx = self.conn.unchecked_transaction()?;
+        put_ecg(&tx, e)?;
+        if let Some(w) = w {
+            put_waveform(&tx, w)?;
+        }
+        tx.commit()?;
         Ok(())
+    }
+
+    /// Inserts or replaces the waveform of an already stored recording.
+    pub fn upsert_ecg_waveform(&self, w: &EcgWaveform) -> Result<()> {
+        put_waveform(&self.conn, w)
+    }
+
+    /// The waveform recorded at `recorded_local`, if one is stored.
+    pub fn ecg_waveform(&self, recorded_local: &str) -> Result<Option<EcgWaveform>> {
+        Ok(self
+            .conn
+            .prepare_cached(
+                "SELECT recorded_local, lead, sample_rate_hz, unit, samples FROM ecg_waveform
+                 WHERE recorded_local = ?1",
+            )?
+            .query_row([recorded_local], |r| {
+                let blob: Vec<u8> = r.get(4)?;
+                if !blob.len().is_multiple_of(4) {
+                    return Err(rusqlite::Error::FromSqlConversionFailure(
+                        4,
+                        Type::Blob,
+                        "ecg samples are not a whole number of f32".into(),
+                    ));
+                }
+                Ok(EcgWaveform {
+                    recorded_local: r.get(0)?,
+                    lead: r.get(1)?,
+                    sample_rate_hz: r.get(2)?,
+                    unit: r.get(3)?,
+                    samples: blob
+                        .as_chunks::<4>()
+                        .0
+                        .iter()
+                        .map(|b| f32::from_le_bytes(*b))
+                        .collect(),
+                })
+            })
+            .optional()?)
+    }
+
+    /// The newest `limit` recordings, newest first, with whether a waveform is stored.
+    pub fn ecg_list(&self, limit: usize) -> Result<Vec<EcgListItem>> {
+        let mut stmt = self.conn.prepare_cached(
+            "SELECT e.recorded_local, e.classification, e.device,
+                    EXISTS (SELECT 1 FROM ecg_waveform w WHERE w.recorded_local = e.recorded_local)
+             FROM ecg e ORDER BY e.recorded_local DESC LIMIT ?1",
+        )?;
+        let rows = stmt.query_map([i64::try_from(limit).unwrap_or(i64::MAX)], |r| {
+            Ok(EcgListItem {
+                recorded_local: r.get(0)?,
+                classification: r.get(1)?,
+                device: r.get(2)?,
+                has_waveform: r.get(3)?,
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
     /// The most recent ECG recording.
@@ -45,6 +139,18 @@ impl Store {
                  ORDER BY recorded_local DESC LIMIT 1",
             )?
             .query_row([], ecg_from_row)
+            .optional()?)
+    }
+
+    /// The recording at exactly `recorded_local`.
+    pub fn ecg(&self, recorded_local: &str) -> Result<Option<Ecg>> {
+        Ok(self
+            .conn
+            .prepare_cached(
+                "SELECT recorded_local, classification, avg_hr, source, device FROM ecg
+                 WHERE recorded_local = ?1",
+            )?
+            .query_row([recorded_local], ecg_from_row)
             .optional()?)
     }
 
@@ -134,5 +240,37 @@ impl Store {
             })
         })?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn waveform_is_deleted_with_its_recording() {
+        let s = Store::open_in_memory().unwrap();
+        let e = Ecg {
+            recorded_local: "2026-11-12T08:00:00".into(),
+            classification: "sinusRhythm".into(),
+            avg_hr: None,
+            source: "apple".into(),
+            device: None,
+        };
+        let w = EcgWaveform {
+            recorded_local: e.recorded_local.clone(),
+            lead: "Lead I".into(),
+            sample_rate_hz: 512.0,
+            unit: "µV".into(),
+            samples: vec![1.0, 2.0, 3.0],
+        };
+        s.upsert_ecg_recording(&e, Some(&w)).unwrap();
+        s.conn.execute("DELETE FROM ecg", []).unwrap();
+        assert!(s.ecg_waveform(&e.recorded_local).unwrap().is_none());
+        let n: i64 = s
+            .conn
+            .query_row("SELECT COUNT(*) FROM ecg_waveform", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(n, 0);
     }
 }

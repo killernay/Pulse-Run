@@ -357,8 +357,70 @@ fn export_zip() {
 }
 
 #[test]
-fn ecg_csv_header() {
-    let e = parse_ecg_csv(ECG_CSV).unwrap();
-    assert_eq!(e.classification, "Atrial Fibrillation");
+fn ecg_csv_header_and_samples() {
+    let r = parse_ecg_csv(ECG_CSV).unwrap();
+    assert_eq!(r.ecg.classification, "Atrial Fibrillation");
+    assert_eq!(r.ecg.recorded_local, "2026-11-19T08:00:00");
+    assert_eq!(r.ecg.device.as_deref(), Some("Watch7,9"));
+    let w = r.waveform.unwrap();
+    assert_eq!(w.recorded_local, r.ecg.recorded_local);
+    assert_eq!(
+        (w.lead.as_str(), w.sample_rate_hz, w.unit.as_str()),
+        ("Lead I", 512.0, "µV")
+    );
+    assert_eq!(w.samples, [-12.345f32, -13.0]);
     assert!(parse_ecg_csv("Name,Test Runner\n1.0\n").is_none());
+}
+
+#[test]
+fn ecg_csv_many_samples_crlf_and_quoted_rate() {
+    let mut text = String::from(
+        "Name,Test Runner\r\nDate of Birth,\"Jan 1, 1980\"\r\nRecorded Date,2026-11-18 15:31:31 +0700\r\nClassification,Sinus Rhythm\r\nSymptoms,\r\nSoftware Version,2\r\nDevice,\"Watch7,9\"\r\nSample Rate,\"512 hertz\"\r\n\r\nLead,Lead I\r\nUnit,µV\r\n\r\n",
+    );
+    for i in 0..15_360 {
+        text.push_str(&format!("{}\r\n", i as f32 * 0.25 - 100.0));
+    }
+    text.push_str("not a number\r\n\r\n");
+    let r = parse_ecg_csv(&text).unwrap();
+    assert_eq!(r.ecg.recorded_local, "2026-11-18T15:31:31");
+    assert_eq!(r.ecg.classification, "Sinus Rhythm");
+    let w = r.waveform.unwrap();
+    assert_eq!(w.sample_rate_hz, 512.0);
+    assert_eq!(w.samples.len(), 15_360);
+    assert_eq!(w.samples[0], -100.0);
+    assert_eq!(*w.samples.last().unwrap(), 15_359.0 * 0.25 - 100.0);
+}
+
+#[test]
+fn ecg_csv_without_waveform_is_header_only() {
+    let header = "Name,Test Runner\nRecorded Date,2026-11-19 08:00:00 +0700\nClassification,Sinus Rhythm\nSample Rate,512 hertz\nLead,Lead I\nUnit,µV\n\n";
+    let r = parse_ecg_csv(header).unwrap();
+    assert_eq!(r.ecg.classification, "Sinus Rhythm");
+    assert!(r.waveform.is_none());
+    // Samples without a sample rate cannot be placed in time.
+    let no_rate =
+        "Recorded Date,2026-11-19 08:00:00 +0700\nClassification,Sinus Rhythm\n\n1.0\n2.0\n";
+    assert!(parse_ecg_csv(no_rate).unwrap().waveform.is_none());
+}
+
+#[test]
+fn import_stores_waveforms_and_replaces_them_on_reimport() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("apple_health_export");
+    std::fs::create_dir_all(root.join("electrocardiograms")).unwrap();
+    std::fs::write(root.join("export.xml"), EXPORT_XML).unwrap();
+    let csv = root.join("electrocardiograms/ecg_2026-11-19.csv");
+    std::fs::write(&csv, ECG_CSV).unwrap();
+    let s = Store::open_in_memory().unwrap();
+    import_export(&s, dir.path()).unwrap();
+    let w = s.ecg_waveform("2026-11-19T08:00:00").unwrap().unwrap();
+    assert_eq!(w.samples, [-12.345f32, -13.0]);
+    assert_eq!(s.ecg_list(10).unwrap().len(), 1);
+    assert!(s.ecg_list(10).unwrap()[0].has_waveform);
+
+    // A corrected export replaces the samples.
+    std::fs::write(&csv, ECG_CSV.replace("-13.0\n", "-13.0\n4.5\n")).unwrap();
+    import_export(&s, dir.path()).unwrap();
+    let w = s.ecg_waveform("2026-11-19T08:00:00").unwrap().unwrap();
+    assert_eq!(w.samples, [-12.345f32, -13.0, 4.5]);
 }

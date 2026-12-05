@@ -13,6 +13,7 @@ import { CoachPage } from './pages/CoachPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { Onboarding } from './pages/Onboarding';
 import { useLanguageBootstrap } from './i18n/LanguageSelect';
+import type { EcgFocus } from './features/ecg/EcgCard';
 
 type Page = 'exercise' | 'recovery' | 'plan' | 'coach' | 'doctor' | 'settings';
 
@@ -84,6 +85,7 @@ export function App() {
   useLanguageBootstrap();
   const { theme } = useTheme();
   const [page, setPage] = useState<Page>('exercise');
+  const [ecgFocus, setEcgFocus] = useState<EcgFocus | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const status = useQuery({ queryKey: ['onboarding'], queryFn: api.onboardingStatus });
   // Sticky for the session: once the wizard opens it stays until finished, even as steps update the status.
@@ -122,6 +124,12 @@ export function App() {
     });
   };
 
+  /** Today's ECG tile: open the Recovery page's ECG card on that recording. */
+  const openEcg = (at: string) => {
+    setEcgFocus((f) => ({ at, nonce: (f?.nonce ?? 0) + 1 }));
+    navigate('recovery');
+  };
+
   if (wizard === 'unknown') return <div className="onb" aria-busy="true" />;
   if (wizard === 'open' && status.data) {
     return <Onboarding status={status.data} onFinish={() => setWizard('closed')} />;
@@ -139,8 +147,8 @@ export function App() {
               <p className="page-sub">{t(`nav.${page}.subtitle`)}</p>
             </div>
           </header>
-          {page === 'exercise' && <ExerciseTab theme={theme} onOpenSettings={(s) => navigate('settings', s)} onOpenCoach={() => navigate('coach')} />}
-          {page === 'recovery' && <RecoveryPage theme={theme} />}
+          {page === 'exercise' && <ExerciseTab theme={theme} onOpenSettings={(s) => navigate('settings', s)} onOpenCoach={() => navigate('coach')} onOpenEcg={openEcg} />}
+          {page === 'recovery' && <RecoveryPage theme={theme} ecgFocus={ecgFocus} onOpenSettings={(s) => navigate('settings', s)} />}
           {page === 'plan' && <TrainingTab onOpenSettings={(s) => navigate('settings', s)} />}
           {page === 'coach' && <CoachPage onOpenSettings={(s) => navigate('settings', s)} />}
           {page === 'doctor' && <DoctorReportTab />}

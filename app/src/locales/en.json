@@ -65,7 +65,7 @@
       "label": "Recovery",
       "sub": "HRV · sleep",
       "title": "Recovery",
-      "subtitle": "Resting HR, HRV, sleep and Body Battery"
+      "subtitle": "Resting HR, HRV, sleep, Body Battery and ECG"
     },
     "plan": {
       "label": "Plan",
@@ -132,6 +132,7 @@
     "tiles": {
       "bbSub": "Today's high",
       "hrvAf": "HRV swings during AF",
+      "ecgOpen": "Show this ECG on the Recovery page",
       "ecg": "Latest ECG",
       "sleep": "Last sleep"
     },
@@ -263,6 +264,40 @@
       "chart": "Daily Training Readiness and Body Battery chart"
     },
     "loadError": "Couldn't load recovery data: {{error}}"
+  },
+  "ecg": {
+    "title": "ECG",
+    "subtitle": "Apple Watch recordings · the classification is Apple's — Pulse Run does not interpret the trace",
+    "filterLabel": "Filter by classification",
+    "filter": {
+      "all": "All",
+      "af": "AF",
+      "sinus": "Sinus"
+    },
+    "compare": "Compare",
+    "slotLabel": "Compare: the next recording you choose goes to",
+    "slotTop": "Top strip",
+    "slotLower": "Lower strip",
+    "compareEmpty": "Choose a second recording to compare",
+    "listLabel": "ECG recordings",
+    "empty": "No ECG recordings yet. Import your Apple Health export (Settings → Import data) to see them here.",
+    "filterEmpty": "No recordings with this classification",
+    "unclassified": "No classification",
+    "rowNoWaveform": "no waveform stored",
+    "shown": "selected",
+    "shownTop": "shown on the top strip",
+    "shownLower": "shown on the lower strip",
+    "someMissing": "{{n}} older recordings have no waveform stored yet. Re-import the Apple Health export to add it.",
+    "noWaveform": "No waveform is stored for this recording. It was imported before waveforms were saved — re-import your Apple Health export (Settings → Import data) to add it.",
+    "openImport": "Open Import data",
+    "loading": "Loading the trace…",
+    "loadError": "Couldn't load ECG data: {{error}}",
+    "meta": "{{lead}} · {{rate}} Hz · {{seconds}} s",
+    "stripLabel": "ECG trace, {{when}}, {{classification}}, {{lead}}, {{seconds}} seconds, 25 mm/s, 10 mm/mV",
+    "scrollLabel": "ECG paper — scroll sideways to see all of it",
+    "unitUnsupported": "This recording uses a voltage unit the viewer can't draw ({{unit}}).",
+    "legend": "25 mm/s · 10 mm/mV · Lead I (Apple Watch)",
+    "disclaimer": "Pulse Run shows the trace and Apple's own classification as exported. It doesn't read the trace or measure heart rate from it — show recordings that worry you to your doctor."
   },
   "plan": {
     "kind": {
@@ -525,7 +560,7 @@
       "running": "Importing…",
       "done": "Imported: {{counts}}",
       "choose": "Choose file…",
-      "appleHelp": "Adds Apple Watch data: ECG results, AF burden, resting HR, HRV, SpO₂, weight, sleep and workouts · automatic sync from iPhone is coming later",
+      "appleHelp": "Adds Apple Watch data: ECG results and waveforms, AF burden, resting HR, HRV, SpO₂, weight, sleep and workouts · automatic sync from iPhone is coming later",
       "appleStep1": "On iPhone, open the Health app → tap your profile picture (top right) → Export All Health Data → Export. This can take a few minutes",
       "appleStep2": "Send export.zip to this Mac: AirDrop it, or save it to Files (iCloud Drive) and open it on the Mac",
       "appleStep3": "Click Choose file… and pick export.zip. No need to unzip it (export.xml also works)",
@@ -1177,6 +1212,7 @@
     "session_dead": "Your Garmin session expired. Reconnect in Settings",
     "no_mfa_pending": "No verification code is pending. Sign in again",
     "network": "Can't reach the network",
-    "no_ride_zones": "A Ride plan needs ride HR zones in your profile first"
+    "no_ride_zones": "A Ride plan needs ride HR zones in your profile first",
+    "not_found": "Not found"
   }
 }

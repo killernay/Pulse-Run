@@ -189,6 +189,28 @@ pub struct Ecg {
     pub device: Option<String>,
 }
 
+/// The voltage trace of one [`Ecg`] recording.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct EcgWaveform {
+    /// The `Ecg::recorded_local` it belongs to.
+    pub recorded_local: String,
+    /// e.g. `Lead I`.
+    pub lead: String,
+    pub sample_rate_hz: f64,
+    /// Unit of `samples`, e.g. `µV`.
+    pub unit: String,
+    pub samples: Vec<f32>,
+}
+
+/// One row of the recordings list.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct EcgListItem {
+    pub recorded_local: String,
+    pub classification: String,
+    pub device: Option<String>,
+    pub has_waveform: bool,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct LabResult {
     pub test_key: String,

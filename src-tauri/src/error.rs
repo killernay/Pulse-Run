@@ -24,6 +24,10 @@ impl CmdError {
         Self::new("not_connected", "Garmin is not connected")
     }
 
+    pub fn not_found(message: impl Into<String>) -> Self {
+        Self::new("not_found", message)
+    }
+
     pub fn invalid(message: impl Into<String>) -> Self {
         Self::new("invalid", message)
     }

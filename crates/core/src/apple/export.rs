@@ -15,8 +15,9 @@
 //!   `<WorkoutStatistics type=… average=… maximum=… sum=… unit=…/>` children
 //!   (and the older `totalDistance`/`totalEnergyBurned` attributes).
 //!
-//! `electrocardiograms/ecg_*.csv` files contribute ECG recordings from their
-//! header lines (`Recorded Date`, `Classification`, `Device`).
+//! `electrocardiograms/ecg_*.csv` files contribute ECG recordings: the header lines
+//! (`Recorded Date`, `Classification`, `Device`, `Sample Rate`, `Lead`, `Unit`) and the voltage
+//! samples (about 15,000 per 30 s recording). Name and Date of Birth are skipped.
 
 use std::collections::HashMap;
 use std::fs::File;
@@ -26,11 +27,11 @@ use std::path::{Path, PathBuf};
 use quick_xml::events::{BytesStart, Event};
 use quick_xml::{Reader, XmlVersion};
 use serde::Serialize;
-use store::{Activity, Ecg, Store};
+use store::{Activity, Ecg, EcgWaveform, Store};
 
 use super::{
-    Agg, AppleBatch, DailyAgg, SleepSegment, SleepValue, WriteCounts, activity_id, local_day,
-    local_iso, normalize_unit, parse_ts, sleep_nights, utc_iso, workout_kind,
+    Agg, AppleBatch, DailyAgg, EcgRecording, SleepSegment, SleepValue, WriteCounts, activity_id,
+    local_day, local_iso, normalize_unit, parse_ts, sleep_nights, utc_iso, workout_kind,
 };
 use crate::source::APPLE;
 use crate::{Error, Result};
@@ -348,29 +349,62 @@ fn unquote(s: &str) -> &str {
         .unwrap_or(s)
 }
 
-/// Reads the header of one `electrocardiograms/ecg_*.csv`.
-pub fn parse_ecg_csv(text: &str) -> Option<Ecg> {
+/// Reads one `electrocardiograms/ecg_*.csv`: the header lines (`Recorded Date`,
+/// `Classification`, `Device`, `Sample Rate`, `Lead`, `Unit`) and the voltage samples that
+/// follow, one number per line. Name and Date of Birth are never read. Without a readable
+/// `Sample Rate` or any sample the recording is kept as a header only.
+pub fn parse_ecg_csv(text: &str) -> Option<EcgRecording> {
     let (mut recorded, mut classification, mut device) = (None, None, None);
-    for line in text.lines() {
+    let (mut rate, mut lead, mut unit) = (None, None, None);
+    let mut samples: Vec<f32> = Vec::new();
+    for line in text.trim_start_matches('\u{feff}').lines() {
         let Some((key, value)) = line.split_once(',') else {
-            if line.trim().parse::<f64>().is_ok() {
-                break; // voltage samples
+            // A bare number is a voltage sample; anything else (blank lines) is skipped.
+            if let Ok(v) = unquote(line).parse::<f32>()
+                && v.is_finite()
+            {
+                samples.push(v);
             }
             continue;
         };
+        let value = unquote(value);
         match unquote(key) {
-            "Recorded Date" => recorded = parse_ts(unquote(value)),
-            "Classification" => classification = Some(unquote(value).to_string()),
-            "Device" => device = Some(unquote(value).to_string()).filter(|d| !d.is_empty()),
+            "Recorded Date" => recorded = parse_ts(value),
+            "Classification" => classification = Some(value.to_string()),
+            "Device" => device = Some(value.to_string()).filter(|d| !d.is_empty()),
+            // `512 hertz`
+            "Sample Rate" => {
+                rate = value
+                    .split_whitespace()
+                    .next()
+                    .and_then(|n| n.parse::<f64>().ok())
+                    .filter(|r| r.is_finite() && *r > 0.0);
+            }
+            "Lead" => lead = Some(value.to_string()).filter(|l| !l.is_empty()),
+            "Unit" => unit = Some(value.to_string()).filter(|u| !u.is_empty()),
             _ => {}
         }
     }
-    Some(Ecg {
-        recorded_local: local_iso(&recorded?),
-        classification: classification.unwrap_or_default(),
-        avg_hr: None,
-        source: APPLE.into(),
-        device,
+    let recorded_local = local_iso(&recorded?);
+    let waveform = rate
+        .filter(|_| !samples.is_empty())
+        .map(|sample_rate_hz| EcgWaveform {
+            recorded_local: recorded_local.clone(),
+            // Apple Watch records Lead I in microvolts.
+            lead: lead.unwrap_or_else(|| "Lead I".into()),
+            sample_rate_hz,
+            unit: unit.unwrap_or_else(|| "µV".into()),
+            samples,
+        });
+    Some(EcgRecording {
+        ecg: Ecg {
+            recorded_local,
+            classification: classification.unwrap_or_default(),
+            avg_hr: None,
+            source: APPLE.into(),
+            device,
+        },
+        waveform,
     })
 }
 

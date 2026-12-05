@@ -101,6 +101,7 @@ can get back to exercising safely, the way I did.
 - สร้างรายงานสำหรับแพทย์ (พิมพ์หรือบันทึกเป็น PDF) และมี AI โค้ชแบบไม่บังคับ ใช้ OpenRouter key ของคุณเอง ที่หน้า **AI โค้ช**
   แชทและสรุปรายสัปดาห์ถูกเก็บใน `pulse.db` ในเครื่องนี้ (ส่งข้อความเก่าที่ปลอดภัยไปเป็นบริบทได้ไม่เกิน 6 ข้อความล่าสุด) ลบได้ที่หน้า AI โค้ช
 - นำเข้าข้อมูล Apple Health ด้วยมือได้ (ไฟล์ export.zip จากแอปสุขภาพบน iPhone) ที่ ตั้งค่า → นำเข้าข้อมูล ส่วนการซิงก์อัตโนมัติจาก iPhone ยังไม่เปิดให้ใช้
+- ดูกราฟ ECG จาก Apple Watch ได้ในหน้า ฟื้นตัว (การ์ด ECG) วาดบนกระดาษ ECG มาตรฐาน 25 มม./วินาที 10 มม./mV เลือกดูทีละครั้งหรือเปรียบเทียบสองครั้งซ้อนกัน (เช่น AF กับ Sinus) ใช้ผลจัดประเภทของ Apple ตามที่ส่งออกมา แอปไม่แปลผลและไม่คำนวณอัตราการเต้นจากกราฟ ECG ที่นำเข้าไว้ก่อนเวอร์ชันนี้ต้องนำเข้า Apple Health export อีกครั้งเพื่อให้มีกราฟคลื่น
 - ข้อมูลทั้งหมดเก็บในเครื่องนี้เท่านั้น สลับภาษาไทย/อังกฤษได้ที่ ตั้งค่า → การแสดงผล
 - ไม่ใช่อุปกรณ์การแพทย์และไม่ใช่คำแนะนำทางการแพทย์ ปรึกษาแพทย์โรคหัวใจของคุณก่อนเริ่มหรือปรับการซ้อม
 - ติดตั้ง: ดาวน์โหลดจากหน้า [Releases](https://github.com/killernay/Pulse-Run/releases) มีไฟล์สำหรับ Mac (ชิป Apple Silicon และ Intel), Windows และ Linux
@@ -194,8 +195,12 @@ medical conditions into account, instead of being one generic program for health
 - **Low-readiness notification**: at most once a day, when today's Garmin Training Readiness is
   LOW or POOR.
 - **Apple Health import (manual)**: import the `export.zip` from the iPhone Health app to add
-  Apple Watch data such as ECG classifications, AF burden, walking HR, weight, SpO₂, sleep and
-  workouts. Automatic sync from the iPhone is not released yet.
+  Apple Watch data such as ECG classifications and waveforms, AF burden, walking HR, weight, SpO₂,
+  sleep and workouts. Automatic sync from the iPhone is not released yet.
+- **ECG viewer**: the Recovery page has an ECG card that draws each imported Apple Watch ECG
+  (Lead I, 30 s) on standard paper (25 mm/s, 10 mm/mV), one recording or two stacked to compare,
+  with a filter for AF and Sinus. The app shows Apple's own classification and does not read the
+  trace or measure heart rate from it.
 - **Lab results import**: a JSON file of check-up results (Settings → Import data), shown in the
   doctor report.
 - **Check-up report upload**: a photo (JPEG, PNG; HEIC on macOS) or PDF of a check-up report is
@@ -455,11 +460,14 @@ What is imported:
   steadiness and stand hours;
 - sleep nights and sleep stages;
 - workouts;
-- ECG recordings (date, classification and device) from the `electrocardiograms/*.csv` files in
-  the export. Only the header of each file is read, not the waveform.
+- ECG recordings from the `electrocardiograms/*.csv` files in the export: date, classification and
+  device, plus the waveform (Lead I, sample rate, unit and about 15,000 voltage samples for a 30 s
+  recording), which the ECG card on the Recovery page draws. The Name and Date of Birth lines in
+  each file are not read or stored. A recording imported by an earlier version has no waveform
+  until you import the export again.
 
 Re-importing is safe. Rows are keyed by day, workout start time and ECG recording time, so a newer
-export updates the existing rows instead of adding duplicates, and a stored sleep night is never
+export updates the existing rows (an ECG's waveform is replaced) instead of adding duplicates, and a stored sleep night is never
 replaced by a shorter one. Where Garmin and Apple overlap, the Today page and the doctor report
 drop an Apple workout that starts within 10 minutes of a Garmin workout, and the Today page uses
 Apple's sleep duration with Garmin's sleep score.
@@ -496,7 +504,7 @@ Contact: [chanon@ngernthongdee.co.th](mailto:chanon@ngernthongdee.co.th)
 
   | File | Contents |
   |---|---|
-  | `pulse.db` | SQLite database: synced Garmin data, imported Apple Health data, profile, plan, lab results, settings, AI coach chats and weekly reviews |
+  | `pulse.db` | SQLite database: synced Garmin data, imported Apple Health data (including ECG waveforms, about 60 KB per 30 s recording), profile, plan, lab results, settings, AI coach chats and weekly reviews |
   | `garmin_tokens.json` | Garmin sign-in tokens and Personal API key (mode 0600 on macOS/Linux) |
   | `openrouter_key` | OpenRouter API key, only if you set up the AI coach (mode 0600 on macOS/Linux) |
 

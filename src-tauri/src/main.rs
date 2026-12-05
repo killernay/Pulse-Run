@@ -4,6 +4,7 @@
 
 mod ai_commands;
 mod commands;
+mod ecg_commands;
 mod error;
 mod lab_commands;
 mod recovery;
@@ -66,6 +67,8 @@ fn main() {
             commands::doctor_report,
             commands::print_window,
             commands::recovery,
+            ecg_commands::ecg_list,
+            ecg_commands::ecg_waveform,
             commands::plan_get,
             commands::plan_push_garmin,
             commands::import_apple_export,

@@ -61,6 +61,12 @@
   --recovery-3: color-mix(in srgb, var(--data-recovery) 75%, transparent);
   --recovery-4: var(--data-recovery);
 
+  /* ECG paper (red/pink grid in both themes; the trace is the text color). */
+  --ecg-paper: color-mix(in srgb, var(--bad) 4%, var(--surface));
+  --ecg-grid-minor: color-mix(in srgb, var(--bad) 9%, transparent);
+  --ecg-grid-major: color-mix(in srgb, var(--bad) 34%, transparent);
+  --ecg-trace: var(--text);
+
   --font-display: 'Barlow Condensed', 'IBM Plex Sans Thai', system-ui, sans-serif;
   --font-sans: 'IBM Plex Sans Thai', system-ui, -apple-system, sans-serif;
 

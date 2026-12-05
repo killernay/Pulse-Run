@@ -12,7 +12,7 @@ use chrono::{
     DateTime, Duration, FixedOffset, Local, NaiveDate, NaiveDateTime, TimeZone, Timelike, Utc,
 };
 use serde::Serialize;
-use store::{Activity, ActivityKind, Ecg, MetricDaily, SleepNight, SleepStage, Store};
+use store::{Activity, ActivityKind, Ecg, EcgWaveform, MetricDaily, SleepNight, SleepStage, Store};
 
 use crate::Result;
 use crate::source::APPLE;
@@ -352,12 +352,28 @@ pub fn normalize_unit(metric: &str, value: f64, units: &str, percent_is_fraction
 }
 
 /// Store rows parsed from one Apple payload.
+/// One ECG recording: its header row and, when the source carries them, the voltage samples.
+#[derive(Debug, Clone, PartialEq)]
+pub struct EcgRecording {
+    pub ecg: Ecg,
+    pub waveform: Option<EcgWaveform>,
+}
+
+impl From<Ecg> for EcgRecording {
+    fn from(ecg: Ecg) -> Self {
+        Self {
+            ecg,
+            waveform: None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct AppleBatch {
     pub metrics: Vec<MetricDaily>,
     pub nights: Vec<NightRecord>,
     pub activities: Vec<Activity>,
-    pub ecgs: Vec<Ecg>,
+    pub ecgs: Vec<EcgRecording>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize)]
@@ -387,7 +403,7 @@ impl AppleBatch {
             store.upsert_activity(a)?;
         }
         for e in &self.ecgs {
-            store.upsert_ecg(e)?;
+            store.upsert_ecg_recording(&e.ecg, e.waveform.as_ref())?;
         }
         Ok(WriteCounts {
             metric_days: self.metrics.len(),

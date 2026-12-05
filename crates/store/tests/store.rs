@@ -93,14 +93,14 @@ fn migrations_are_idempotent_on_disk() {
     let _ = std::fs::remove_file(&path);
     {
         let s = Store::open(&path).unwrap();
-        assert_eq!(s.schema_version().unwrap(), 4);
+        assert_eq!(s.schema_version().unwrap(), 5);
         s.upsert_metric(&metric("garmin", "resting_hr", "2026-11-01", 58.0))
             .unwrap();
     }
     // Re-open twice: no migration re-run, data intact.
     for _ in 0..2 {
         let s = Store::open(&path).unwrap();
-        assert_eq!(s.schema_version().unwrap(), 4);
+        assert_eq!(s.schema_version().unwrap(), 5);
         let rows = s
             .metrics_range("resting_hr", None, "2026-11-01", "2026-11-01")
             .unwrap();
@@ -461,6 +461,87 @@ fn ecg_upsert_and_latest() {
     assert_eq!(latest.classification, "sinusRhythm");
     assert_eq!(s.ecg_range("2026-11-12", "2026-11-12").unwrap().len(), 1);
     assert_eq!(s.ecg_range("2026-11-01", "2026-11-30").unwrap().len(), 2);
+}
+
+fn ecg_row(t: &str, c: &str) -> Ecg {
+    Ecg {
+        recorded_local: t.into(),
+        classification: c.into(),
+        avg_hr: None,
+        source: "apple".into(),
+        device: Some("Watch".into()),
+    }
+}
+
+fn waveform(t: &str, samples: Vec<f32>) -> EcgWaveform {
+    EcgWaveform {
+        recorded_local: t.into(),
+        lead: "Lead I".into(),
+        sample_rate_hz: 512.0,
+        unit: "µV".into(),
+        samples,
+    }
+}
+
+#[test]
+fn ecg_waveform_round_trip_and_replace() {
+    let s = mem();
+    let t = "2026-11-12T08:00:00";
+    assert!(s.ecg_waveform(t).unwrap().is_none());
+    let w = waveform(t, vec![-12.345, 0.0, 1e-3, 3000.5, f32::MIN_POSITIVE]);
+    s.upsert_ecg_recording(&ecg_row(t, "sinusRhythm"), Some(&w))
+        .unwrap();
+    assert_eq!(s.ecg_waveform(t).unwrap().unwrap(), w);
+
+    // Re-import replaces the samples and the ecg row; a header-only re-import keeps them.
+    let w2 = waveform(t, vec![1.0, 2.0]);
+    s.upsert_ecg_recording(&ecg_row(t, "atrialFibrillation"), Some(&w2))
+        .unwrap();
+    assert_eq!(s.ecg_waveform(t).unwrap().unwrap(), w2);
+    s.upsert_ecg_recording(&ecg_row(t, "sinusRhythm"), None)
+        .unwrap();
+    assert_eq!(s.ecg_waveform(t).unwrap().unwrap(), w2);
+    assert_eq!(
+        s.latest_ecg().unwrap().unwrap().classification,
+        "sinusRhythm"
+    );
+
+    // A waveform for a recording that is not stored is refused (foreign key).
+    assert!(
+        s.upsert_ecg_waveform(&waveform("2026-01-01T00:00:00", vec![1.0]))
+            .is_err()
+    );
+}
+
+#[test]
+fn ecg_list_is_newest_first_and_flags_waveforms() {
+    let s = mem();
+    assert!(s.ecg_list(10).unwrap().is_empty());
+    s.upsert_ecg_recording(
+        &ecg_row("2026-11-12T08:00:00", "sinusRhythm"),
+        Some(&waveform("2026-11-12T08:00:00", vec![1.0])),
+    )
+    .unwrap();
+    s.upsert_ecg(&ecg_row("2026-11-13T08:00:00", "atrialFibrillation"))
+        .unwrap();
+    s.upsert_ecg(&ecg_row("2026-11-11T08:00:00", "inconclusive"))
+        .unwrap();
+    let all = s.ecg_list(10).unwrap();
+    let got: Vec<_> = all
+        .iter()
+        .map(|e| (e.recorded_local.as_str(), e.has_waveform))
+        .collect();
+    assert_eq!(
+        got,
+        [
+            ("2026-11-13T08:00:00", false),
+            ("2026-11-12T08:00:00", true),
+            ("2026-11-11T08:00:00", false)
+        ]
+    );
+    assert_eq!(all[0].classification, "atrialFibrillation");
+    assert_eq!(all[0].device.as_deref(), Some("Watch"));
+    assert_eq!(s.ecg_list(2).unwrap().len(), 2);
 }
 
 #[test]

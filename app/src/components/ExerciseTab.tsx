@@ -18,6 +18,7 @@ import { PlotlyChart } from './PlotlyChart';
 import { THEMES, type ThemeName } from '../theme/tokens';
 import { useCountUp } from '../hooks/useCountUp';
 import { vars, Empty, CountUp, CardHeader } from './exercise/shared';
+import { ecgStyle } from '../features/ecg/ecg';
 import { RunFormCard, ZoneValue } from './exercise/RunFormCard';
 import { fmtBalance } from '../lib/formReview';
 import './exercise/exercise.css';
@@ -62,13 +63,6 @@ function readinessColor(level: string | undefined): string {
     default:
       return 'var(--data-neutral)';
   }
-}
-
-function ecgStyle(classification: string): { short: string; color: string } {
-  const c = classification.toLowerCase();
-  if (c.includes('sinus')) return { short: 'Sinus', color: 'var(--good)' };
-  if (c.includes('atrial fibrillation') || c === 'af') return { short: 'AF', color: 'var(--bad)' };
-  return { short: classification, color: 'var(--warn)' };
 }
 
 // ── Sync header ──────────────────────────────────────────────────────────────
@@ -199,10 +193,41 @@ function StatTile({ icon, label, color, value, digits, unit, sub, title, lead }:
   );
 }
 
-function TodayCard({ data }: { data: ExerciseDashboard }) {
+/** Latest ECG; opens the ECG card on that recording when there is one. */
+function EcgTile({ ecg, onOpen }: { ecg: ExerciseDashboard['today']['latest_ecg']; onOpen: (recordedAt: string) => void }) {
+  const { t } = useTranslation();
+  const style = ecg ? ecgStyle(ecg.classification) : null;
+  const body = (
+    <>
+      <div className="ex-tile-head"><HeartPulse size={14} />{t('today.tiles.ecg')}</div>
+      <div className="ex-tile-val">
+        <span className={`ex-dot${style?.short === 'AF' ? ' ex-dot--alert' : ''}`} style={vars({ '--dot': style?.color ?? 'var(--data-neutral)' })} aria-hidden />
+        <span>{style ? style.short : '—'}</span>
+      </div>
+      <div className="ex-tile-sub">
+        {ecg ? `${fmtDateTime(ecg.recorded_at)} (${fmtTimeAgo(ecg.recorded_at)})` : t('today.noData')}
+      </div>
+    </>
+  );
+  const color = vars({ '--tile-color': style?.color ?? 'var(--data-neutral)' });
+  if (!ecg) return <div className="ex-tile" style={color}>{body}</div>;
+  return (
+    <button
+      type="button"
+      className="ex-tile ex-tile--link"
+      title={ecg.classification}
+      aria-label={`${t('today.tiles.ecg')}: ${style?.short}, ${fmtDateTime(ecg.recorded_at)}. ${t('today.tiles.ecgOpen')}`}
+      style={color}
+      onClick={() => onOpen(ecg.recorded_at)}
+    >
+      {body}
+    </button>
+  );
+}
+
+function TodayCard({ data, onOpenEcg }: { data: ExerciseDashboard; onOpenEcg: (recordedAt: string) => void }) {
   const today = data.today;
   const { t } = useTranslation();
-  const ecg = today.latest_ecg ? ecgStyle(today.latest_ecg.classification) : null;
   const plan = today.planned;
   const planLabel = plan ? kindLabel(plan.kind) : null;
   const sleep = today.last_sleep;
@@ -224,16 +249,7 @@ function TodayCard({ data }: { data: ExerciseDashboard }) {
           <StatTile icon={<BatteryCharging size={14} />} label="Body Battery" color="var(--data-recovery)" value={today.body_battery_high != null ? Math.round(today.body_battery_high) : null} sub={t('today.tiles.bbSub')} />
           <StatTile icon={<Heart size={14} />} label="RHR" color="var(--data-recovery)" value={round(today.rhr)} unit="bpm" />
           <StatTile icon={<ActivityIcon size={14} />} label="HRV" color="var(--data-recovery)" value={round(today.hrv)} unit="ms" sub={t('today.tiles.hrvAf')} title={t('today.tiles.hrvAf')} />
-          <div className="ex-tile" title={today.latest_ecg?.classification} style={vars({ '--tile-color': ecg?.color ?? 'var(--data-neutral)' })}>
-            <div className="ex-tile-head"><HeartPulse size={14} />{t('today.tiles.ecg')}</div>
-            <div className="ex-tile-val">
-              <span className={`ex-dot${ecg?.short === 'AF' ? ' ex-dot--alert' : ''}`} style={vars({ '--dot': ecg?.color ?? 'var(--data-neutral)' })} aria-hidden />
-              <span>{ecg ? ecg.short : '—'}</span>
-            </div>
-            <div className="ex-tile-sub">
-              {today.latest_ecg ? `${fmtDateTime(today.latest_ecg.recorded_at)} (${fmtTimeAgo(today.latest_ecg.recorded_at)})` : t('today.noData')}
-            </div>
-          </div>
+          <EcgTile ecg={today.latest_ecg} onOpen={onOpenEcg} />
           <StatTile
             icon={<Moon size={14} />} label={t('today.tiles.sleep')} color="var(--data-recovery)"
             value={sleep ? sleep.hours : null} digits={1} unit={unit('h')}
@@ -1003,10 +1019,11 @@ function LoadingSkeleton() {
   );
 }
 
-export function ExerciseTab({ theme, onOpenSettings, onOpenCoach }: {
+export function ExerciseTab({ theme, onOpenSettings, onOpenCoach, onOpenEcg }: {
   theme: ThemeName;
   onOpenSettings: (section?: string) => void;
   onOpenCoach: () => void;
+  onOpenEcg: (recordedAt: string) => void;
 }) {
   const { t } = useTranslation();
   const { data, isLoading, isError, error } = useQuery({
@@ -1027,7 +1044,7 @@ export function ExerciseTab({ theme, onOpenSettings, onOpenCoach }: {
       )}
       {data && (
         <>
-          <TodayCard data={data} />
+          <TodayCard data={data} onOpenEcg={onOpenEcg} />
           <WeekStrip data={data} />
           <AiCoachCard onOpenSettings={onOpenSettings} onOpenCoach={onOpenCoach} />
           <WorkoutCard data={data} selectedId={selectedId} onSelect={setSelectedId} />

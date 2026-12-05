@@ -65,7 +65,7 @@
       "label": "ฟื้นตัว",
       "sub": "Recovery",
       "title": "ฟื้นตัว",
-      "subtitle": "หัวใจขณะพัก HRV การนอน และ Body Battery"
+      "subtitle": "หัวใจขณะพัก HRV การนอน Body Battery และ ECG"
     },
     "plan": {
       "label": "แผนซ้อม",
@@ -132,6 +132,7 @@
     "tiles": {
       "bbSub": "สูงสุดวันนี้",
       "hrvAf": "HRV แกว่งเมื่อเป็น AF",
+      "ecgOpen": "ดู ECG นี้ในหน้าฟื้นตัว",
       "ecg": "ECG ล่าสุด",
       "sleep": "นอนล่าสุด"
     },
@@ -263,6 +264,40 @@
       "chart": "กราฟ Training Readiness และ Body Battery รายวัน"
     },
     "loadError": "โหลดข้อมูลฟื้นตัวไม่ได้: {{error}}"
+  },
+  "ecg": {
+    "title": "ECG",
+    "subtitle": "การบันทึกจาก Apple Watch · ผลจัดประเภทเป็นของ Apple — Pulse Run ไม่แปลผลกราฟ",
+    "filterLabel": "กรองตามผลจัดประเภท",
+    "filter": {
+      "all": "ทั้งหมด",
+      "af": "AF",
+      "sinus": "Sinus"
+    },
+    "compare": "เปรียบเทียบ",
+    "slotLabel": "เปรียบเทียบ: รายการที่เลือกต่อไปจะอยู่ที่",
+    "slotTop": "แถบบน",
+    "slotLower": "แถบล่าง",
+    "compareEmpty": "เลือกรายการที่สองเพื่อเปรียบเทียบ",
+    "listLabel": "รายการ ECG",
+    "empty": "ยังไม่มี ECG นำเข้า Apple Health export (ตั้งค่า → นำเข้าข้อมูล) เพื่อดูที่นี่",
+    "filterEmpty": "ไม่มี ECG ที่จัดประเภทนี้",
+    "unclassified": "ไม่มีผลจัดประเภท",
+    "rowNoWaveform": "ยังไม่มีกราฟคลื่น",
+    "shown": "เลือกอยู่",
+    "shownTop": "แสดงที่แถบบน",
+    "shownLower": "แสดงที่แถบล่าง",
+    "someMissing": "ECG เก่า {{n}} รายการยังไม่มีกราฟคลื่น นำเข้า Apple Health export อีกครั้งเพื่อเพิ่ม",
+    "noWaveform": "ECG นี้ยังไม่มีกราฟคลื่นเก็บไว้ เพราะนำเข้าก่อนที่แอปจะเก็บกราฟ — นำเข้า Apple Health export อีกครั้ง (ตั้งค่า → นำเข้าข้อมูล) เพื่อเพิ่ม",
+    "openImport": "เปิดส่วนนำเข้าข้อมูล",
+    "loading": "กำลังโหลดกราฟ…",
+    "loadError": "โหลดข้อมูล ECG ไม่ได้: {{error}}",
+    "meta": "{{lead}} · {{rate}} Hz · {{seconds}} วินาที",
+    "stripLabel": "กราฟ ECG {{when}} {{classification}} {{lead}} {{seconds}} วินาที 25 มม./วินาที 10 มม./mV",
+    "scrollLabel": "กระดาษ ECG — เลื่อนไปด้านข้างเพื่อดูทั้งหมด",
+    "unitUnsupported": "ECG นี้ใช้หน่วยแรงดันที่ตัวแสดงผลวาดไม่ได้ ({{unit}})",
+    "legend": "25 มม./วินาที · 10 มม./mV · Lead I (Apple Watch)",
+    "disclaimer": "Pulse Run แสดงกราฟและผลจัดประเภทของ Apple ตามที่ส่งออกมา แอปไม่อ่านกราฟหรือคำนวณอัตราการเต้นของหัวใจจากกราฟ — ECG ที่น่ากังวลควรให้แพทย์ดู"
   },
   "plan": {
     "kind": {
@@ -525,7 +560,7 @@
       "running": "กำลังนำเข้า…",
       "done": "นำเข้าแล้ว: {{counts}}",
       "choose": "เลือกไฟล์…",
-      "appleHelp": "เพิ่มข้อมูลจาก Apple Watch: ผล ECG, AF burden, ชีพจรขณะพัก, HRV, SpO₂, น้ำหนัก, การนอน และการออกกำลังกาย · การซิงก์อัตโนมัติจาก iPhone จะตามมาภายหลัง",
+      "appleHelp": "เพิ่มข้อมูลจาก Apple Watch: ผล ECG และกราฟคลื่น, AF burden, ชีพจรขณะพัก, HRV, SpO₂, น้ำหนัก, การนอน และการออกกำลังกาย · การซิงก์อัตโนมัติจาก iPhone จะตามมาภายหลัง",
       "appleStep1": "บน iPhone เปิดแอปสุขภาพ (Health) → แตะรูปโปรไฟล์มุมขวาบน → ส่งออกข้อมูลสุขภาพทั้งหมด → ส่งออก (อาจใช้เวลาหลายนาที)",
       "appleStep2": "ส่งไฟล์ export.zip มาที่ Mac เครื่องนี้ ผ่าน AirDrop หรือบันทึกลงแอปไฟล์ (iCloud Drive) แล้วเปิดจาก Mac",
       "appleStep3": "กด เลือกไฟล์… แล้วเลือก export.zip ไม่ต้องแตกไฟล์ (ใช้ export.xml ก็ได้)",
@@ -1177,6 +1212,7 @@
     "session_dead": "Session Garmin หมดอายุ เชื่อมต่อใหม่ในตั้งค่า",
     "no_mfa_pending": "ไม่มีการขอรหัส MFA ค้างอยู่ เข้าสู่ระบบใหม่",
     "network": "เชื่อมต่อเครือข่ายไม่ได้",
-    "no_ride_zones": "แผนปั่นต้องมีโซน HR สำหรับการปั่นในโปรไฟล์ก่อน"
+    "no_ride_zones": "แผนปั่นต้องมีโซน HR สำหรับการปั่นในโปรไฟล์ก่อน",
+    "not_found": "ไม่พบข้อมูล"
   }
 }

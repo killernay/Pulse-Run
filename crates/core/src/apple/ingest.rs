@@ -247,17 +247,20 @@ fn parse_hae(data: &Value) -> Result<Parsed> {
     }
     for e in list("ecg") {
         let start = ts(e.get("start").ok_or_else(|| invalid("ecg without start"))?)?;
-        batch.ecgs.push(Ecg {
-            recorded_local: local_iso(&start),
-            classification: e
-                .get("classification")
-                .and_then(Value::as_str)
-                .unwrap_or("")
-                .into(),
-            avg_hr: present(e.get("averageHeartRate")).map(number).transpose()?,
-            source: APPLE.into(),
-            device: e.get("source").and_then(Value::as_str).map(Into::into),
-        });
+        batch.ecgs.push(
+            Ecg {
+                recorded_local: local_iso(&start),
+                classification: e
+                    .get("classification")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .into(),
+                avg_hr: present(e.get("averageHeartRate")).map(number).transpose()?,
+                source: APPLE.into(),
+                device: e.get("source").and_then(Value::as_str).map(Into::into),
+            }
+            .into(),
+        );
     }
     if !batch.ecgs.is_empty() {
         counts.insert("ecg".into(), batch.ecgs.len());

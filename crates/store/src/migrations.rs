@@ -8,6 +8,7 @@ const MIGRATIONS: &[(i64, &str)] = &[
     (2, include_str!("../migrations/0002_screening.sql")),
     (3, include_str!("../migrations/0003_ride.sql")),
     (4, include_str!("../migrations/0004_ai_history.sql")),
+    (5, include_str!("../migrations/0005_ecg_waveform.sql")),
 ];
 
 pub(crate) fn run(conn: &mut Connection) -> Result<()> {
@@ -144,5 +145,37 @@ mod tests {
             .query_row("SELECT COUNT(*) FROM settings", [], |r| r.get(0))
             .unwrap();
         assert_eq!(left, 0);
+    }
+
+    #[test]
+    fn v5_adds_waveforms_and_keeps_existing_ecgs() {
+        let mut conn = at_version(4);
+        conn.execute(
+            "INSERT INTO ecg (recorded_local, classification, avg_hr, source, device)
+             VALUES ('2026-11-18T15:31:31', 'Atrial Fibrillation', NULL, 'apple', 'Watch7,9')",
+            [],
+        )
+        .unwrap();
+        run(&mut conn).unwrap();
+        assert_eq!(current_version(&conn).unwrap(), 5);
+        let kept: (String, String) = conn
+            .query_row("SELECT recorded_local, classification FROM ecg", [], |r| {
+                Ok((r.get(0)?, r.get(1)?))
+            })
+            .unwrap();
+        assert_eq!(
+            kept,
+            ("2026-11-18T15:31:31".into(), "Atrial Fibrillation".into())
+        );
+        let waveforms: i64 = conn
+            .query_row("SELECT COUNT(*) FROM ecg_waveform", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(waveforms, 0);
+        // The stored recording takes a waveform once the v5 table exists.
+        conn.execute(
+            "INSERT INTO ecg_waveform VALUES ('2026-11-18T15:31:31', 'Lead I', 512.0, 'µV', x'0000803f')",
+            [],
+        )
+        .unwrap();
     }
 }

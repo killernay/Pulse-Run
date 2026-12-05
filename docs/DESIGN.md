@@ -42,6 +42,11 @@ Sequential ramps (derived, not new hues):
 - **Form quality** (Garmin running-dynamics bands): purple/blue → `--good`, green → `--data-neutral`
   ("average"), orange → `--warn`, red → `--bad`. Keep Garmin's percentile text label.
 
+ECG paper (`--ecg-paper`, `--ecg-grid-minor`, `--ecg-grid-major`, `--ecg-trace`): the one place a red/pink grid is
+used, because it is standard ECG paper (1 mm and 5 mm squares at 25 mm/s, 10 mm/mV). Derived from `--bad`
+and `--surface`, so it follows the theme; the trace is `--text`. Classification chips reuse `--good` (Sinus),
+`--bad` (AF) and `--warn` (anything else).
+
 Source distinction (Garmin vs Apple): same hue, **solid vs dashed** line + legend label.
 
 ## Typography
@@ -53,7 +58,7 @@ Source distinction (Garmin vs Apple): same hue, **solid vs dashed** line + legen
 - UI is Thai or English (Settings → Display, or onboarding step 1); switching is instant. Saved as
   the backend setting `ui_language` (`th`/`en`), which also drives the tray, notifications and AI
   replies. First launch follows the system locale (Thai → `th`, anything else → `en`).
-- Every UI string lives in `app/src/locales/{th,en}.json` (sections: common, nav, today, recovery,
+- Every UI string lives in `app/src/locales/{th,en}.json` (sections: common, nav, today, recovery, ecg,
   plan, doctor, settings, onboarding, form, ai, errors); keys are type-checked. `locales.test.ts`
   fails on mismatched keys, empty values or Thai literals in `.ts/.tsx` outside comments.
 - Format dates, numbers, pace and durations with `app/src/i18n/format.ts` (Thai: `th-TH`, Buddhist

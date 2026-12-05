@@ -7,6 +7,7 @@ import { PlotlyChart } from '../components/PlotlyChart';
 import { CardHeader, CountUp, Empty, vars } from '../components/exercise/shared';
 import { fmtDayMonth, fmtNum, unit } from '../i18n/format';
 import { THEMES, type ThemeName } from '../theme/tokens';
+import { EcgCard, type EcgFocus } from '../features/ecg/EcgCard';
 
 const PRESETS = [30, 90];
 
@@ -164,7 +165,12 @@ function ReadinessCard({ data, theme }: { data: Recovery; theme: ThemeName }) {
   );
 }
 
-export function RecoveryPage({ theme }: { theme: ThemeName }) {
+export function RecoveryPage({ theme, ecgFocus, onOpenSettings }: {
+  theme: ThemeName;
+  /** Show this ECG and scroll to its card (Today's ECG tile). */
+  ecgFocus: EcgFocus | null;
+  onOpenSettings: (section?: string) => void;
+}) {
   const { t } = useTranslation();
   const [days, setDays] = useState(30);
   const { data, isLoading, isError, error } = useQuery({ queryKey: ['recovery', days], queryFn: () => api.recovery(days) });
@@ -199,6 +205,7 @@ export function RecoveryPage({ theme }: { theme: ThemeName }) {
           <ReadinessCard data={data} theme={theme} />
         </>
       )}
+      <EcgCard focus={ecgFocus} settled={!isLoading} onOpenSettings={onOpenSettings} />
     </>
   );
 }

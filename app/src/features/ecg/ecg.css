@@ -1,0 +1,188 @@
+/* ECG card (Recovery page): recordings list and strips on standard 25 mm/s, 10 mm/mV paper. */
+
+.ecg-filters {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.ecg-slots {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ecg-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 6px;
+  max-height: 232px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 2px;
+  list-style: none;
+}
+
+.ecg-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 12px 6px 14px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ecg-row::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--ecg-c, var(--data-neutral));
+}
+.ecg-row:hover {
+  background: var(--surface-2);
+}
+.ecg-row--on {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+}
+.ecg-row--bare .ecg-row-when {
+  color: var(--text-muted);
+}
+.ecg-row-when {
+  font-size: 13px;
+  white-space: nowrap;
+}
+.ecg-row-slot {
+  margin-left: auto;
+  padding-left: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--brand);
+}
+
+.ecg-chip {
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--ecg-c) 55%, transparent);
+  background: color-mix(in srgb, var(--ecg-c) 12%, transparent);
+}
+.ecg-chip-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ecg-c);
+  flex: none;
+}
+
+.ecg-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
+}
+
+.ecg-strips {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.ecg-slot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+}
+.ecg-slot-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.ecg-meta {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.ecg-skeleton {
+  height: 220px;
+}
+.ecg-notice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+/* Paper: scrolls sideways before the squares get too small to read. */
+.ecg-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--ecg-paper);
+}
+.ecg-svg {
+  display: block;
+  width: 100%;
+  min-width: 500px;
+  height: auto;
+}
+.ecg-paper {
+  fill: var(--ecg-paper);
+}
+.ecg-grid {
+  fill: none;
+  vector-effect: non-scaling-stroke;
+  shape-rendering: crispEdges;
+}
+.ecg-grid-minor {
+  stroke: var(--ecg-grid-minor);
+  stroke-width: 1px;
+}
+.ecg-grid-major {
+  stroke: var(--ecg-grid-major);
+  stroke-width: 1.5px;
+}
+.ecg-trace,
+.ecg-cal {
+  fill: none;
+  stroke: var(--ecg-trace);
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.ecg-trace {
+  stroke-width: 1.4px;
+}
+.ecg-cal {
+  stroke-width: 1.2px;
+}
+.ecg-time {
+  fill: var(--text-muted);
+  font-size: 3.6px;
+  font-family: var(--font-sans);
+}
+
+.ecg-legend {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+@media print {
+  .ecg-scroll {
+    overflow: visible;
+  }
+  .ecg-svg {
+    min-width: 0;
+  }
+}

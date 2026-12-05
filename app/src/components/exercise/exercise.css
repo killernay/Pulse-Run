@@ -36,6 +36,8 @@
 }
 .ex-tile::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--tile-color, var(--data-neutral)); }
 .ex-tile:hover { border-color: var(--border-strong); }
+/* A tile that opens something: a button reset, same look. */
+.ex-tile--link { display: block; width: 100%; font: inherit; color: inherit; text-align: left; cursor: pointer; }
 .ex-tile-head { display: flex; align-items: center; gap: 6px; font-family: var(--font-display); text-transform: uppercase; letter-spacing: 0.1em; font-size: 0.72rem; color: var(--text-muted); }
 .ex-tile-head svg { color: var(--tile-color, var(--data-neutral)); }
 .ex-tile-val { font-family: var(--font-display); font-weight: 700; font-size: 2rem; line-height: 1.1; color: var(--text); font-variant-numeric: tabular-nums; margin-top: 4px; display: flex; align-items: center; gap: 8px; }

@@ -94,7 +94,7 @@ The patient comes from setting `profile` (JSON):
   - Workouts and ECGs are stored as well.
 - **`export::import(&store, path)`** accepts `export.zip`, an unzipped export folder, or `export.xml` directly.
   - It streams `Record` and `Workout` elements, including `WorkoutStatistics`, sleep records and stand hours.
-  - It reads the header of each `electrocardiograms/*.csv` file.
+  - It reads each `electrocardiograms/*.csv` file: the header (`Recorded Date`, `Classification`, `Device`) and, when a `Sample Rate` and samples are present, the waveform (`Lead`, `Unit`, one voltage per line, stored as `f32`). Name and Date of Birth are skipped. A file without samples still imports as a header-only ECG; a stored waveform is replaced on re-import.
   - For metrics that are sums, it uses the source with the largest daily total, because iPhone and Watch both count steps.
 - **Sleep writes** use `keep_longer`, so a partial push never overwrites a stored night that is longer.
 
