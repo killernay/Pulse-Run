@@ -183,7 +183,11 @@ pub struct SleepStage {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Ecg {
     pub recorded_local: String,
+    /// The device's own label for Apple recordings; the app's label for Garmin ones (see
+    /// `raw_classification`).
     pub classification: String,
+    /// The label as the device reported it, when `classification` was mapped from it.
+    pub raw_classification: Option<String>,
     pub avg_hr: Option<f64>,
     pub source: String,
     pub device: Option<String>,
@@ -192,7 +196,8 @@ pub struct Ecg {
 /// The voltage trace of one [`Ecg`] recording.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct EcgWaveform {
-    /// The `Ecg::recorded_local` it belongs to.
+    /// The `Ecg::source` and `Ecg::recorded_local` it belongs to.
+    pub source: String,
     pub recorded_local: String,
     /// e.g. `Lead I`.
     pub lead: String,
@@ -205,6 +210,7 @@ pub struct EcgWaveform {
 /// One row of the recordings list.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct EcgListItem {
+    pub source: String,
     pub recorded_local: String,
     pub classification: String,
     pub device: Option<String>,

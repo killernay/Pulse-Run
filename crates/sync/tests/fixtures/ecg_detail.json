@@ -1,0 +1,34 @@
+{
+  "processingInfo": {
+    "apiVersion": "25.16.0",
+    "processingTime": 1797488166892,
+    "uploadTime": 1797488166879
+  },
+  "reading": {
+    "durationInSeconds": 30,
+    "leadType": "Lead I",
+    "rawSampleRate": 512.0,
+    "sampleRate": 128.0,
+    "samples": [0.06298494, 0.20750898, 0.05929619, 0.06665701, -0.053267837, -0.25958967, -0.30784482, -0.34678328, 0.45, 1.59, 2.7, 1.13, 0.2, -0.1, -0.56, -0.43]
+  },
+  "summary": {
+    "detailId": "00000000-0000-4000-8000-000000000001",
+    "deviceInfo": {
+      "firmwareVersion": "5.31",
+      "partNumber": "006-B4954-00",
+      "productId": 4954,
+      "productName": ""
+    },
+    "ecgAppVersion": "1.1.4",
+    "healthDeviceId": "10000001",
+    "heartRateAverage": 69.0,
+    "mountingSide": "LEFT",
+    "rhythmClassification": "SINUS_NORMAL",
+    "rmssdHrv": 68,
+    "startTime": 1797488103000,
+    "startTimeLocal": "2026-12-17T13:15:03.0",
+    "symptoms": [],
+    "timeZoneOffsetInSeconds": 25200,
+    "udi": "(01)00000000000000(10)1.1.4"
+  }
+}

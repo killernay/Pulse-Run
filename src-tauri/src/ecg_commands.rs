@@ -1,5 +1,5 @@
 //! ECG viewer: the recordings list and one recording's voltage samples. Both are read from the
-//! local database as imported from the Apple Health export; nothing is interpreted here.
+//! local database (Apple Health export, Garmin Connect sync); nothing is interpreted here.
 
 use serde::Serialize;
 
@@ -14,17 +14,21 @@ const MAX_LIMIT: usize = 5000;
 
 #[derive(Debug, Serialize)]
 pub struct EcgListItem {
+    /// `apple` or `garmin`; with `recorded_at` it identifies the recording.
+    source: String,
     /// Local time of the recording, the same key as `latest_ecg.recorded_at`.
     recorded_at: String,
-    /// Apple's own classification.
+    /// The device's classification (Garmin's mapped to the Apple labels).
     classification: String,
     device: Option<String>,
-    /// False for recordings imported before waveforms were stored.
+    /// False for Apple recordings imported before waveforms were stored, and for Garmin
+    /// recordings whose samples Garmin did not send.
     has_waveform: bool,
 }
 
 #[derive(Debug, Serialize)]
 pub struct EcgWaveformView {
+    source: String,
     recorded_at: String,
     classification: String,
     lead: String,
@@ -44,6 +48,7 @@ pub async fn ecg_list(
         Ok(s.ecg_list(limit)?
             .into_iter()
             .map(|e| EcgListItem {
+                source: e.source,
                 recorded_at: e.recorded_local,
                 classification: e.classification,
                 device: e.device,
@@ -58,6 +63,7 @@ pub async fn ecg_list(
 #[tauri::command(rename_all = "snake_case")]
 pub async fn ecg_waveform(
     state: State<'_, AppState>,
+    source: String,
     recorded_at: String,
 ) -> CmdResult<EcgWaveformView> {
     blocking(state.inner(), move |s| {
@@ -65,6 +71,7 @@ pub async fn ecg_waveform(
         let (ecg, w) = found
             .ok_or_else(|| CmdError::not_found(format!("no ECG waveform at {recorded_at}")))?;
         Ok(EcgWaveformView {
+            source: ecg.source,
             recorded_at: ecg.recorded_local,
             classification: ecg.classification,
             lead: w.lead,

@@ -111,6 +111,7 @@ fn seeded() -> Store {
     s.upsert_ecg(&Ecg {
         recorded_local: "2026-11-26 07:00:00".into(),
         classification: "Atrial Fibrillation".into(),
+        raw_classification: None,
         avg_hr: Some(96.0),
         source: "apple".into(),
         device: Some("Apple Watch".into()),

@@ -389,6 +389,7 @@ pub fn parse_ecg_csv(text: &str) -> Option<EcgRecording> {
     let waveform = rate
         .filter(|_| !samples.is_empty())
         .map(|sample_rate_hz| EcgWaveform {
+            source: APPLE.into(),
             recorded_local: recorded_local.clone(),
             // Apple Watch records Lead I in microvolts.
             lead: lead.unwrap_or_else(|| "Lead I".into()),
@@ -400,6 +401,7 @@ pub fn parse_ecg_csv(text: &str) -> Option<EcgRecording> {
         ecg: Ecg {
             recorded_local,
             classification: classification.unwrap_or_default(),
+            raw_classification: None,
             avg_hr: None,
             source: APPLE.into(),
             device,

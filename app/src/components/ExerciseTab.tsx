@@ -18,7 +18,7 @@ import { PlotlyChart } from './PlotlyChart';
 import { THEMES, type ThemeName } from '../theme/tokens';
 import { useCountUp } from '../hooks/useCountUp';
 import { vars, Empty, CountUp, CardHeader } from './exercise/shared';
-import { ecgStyle } from '../features/ecg/ecg';
+import { ecgId, ecgSourceLabel, ecgStyle } from '../features/ecg/ecg';
 import { RunFormCard, ZoneValue } from './exercise/RunFormCard';
 import { fmtBalance } from '../lib/formReview';
 import './exercise/exercise.css';
@@ -194,7 +194,7 @@ function StatTile({ icon, label, color, value, digits, unit, sub, title, lead }:
 }
 
 /** Latest ECG; opens the ECG card on that recording when there is one. */
-function EcgTile({ ecg, onOpen }: { ecg: ExerciseDashboard['today']['latest_ecg']; onOpen: (recordedAt: string) => void }) {
+function EcgTile({ ecg, onOpen }: { ecg: ExerciseDashboard['today']['latest_ecg']; onOpen: (ecgId: string) => void }) {
   const { t } = useTranslation();
   const style = ecg ? ecgStyle(ecg.classification) : null;
   const body = (
@@ -207,6 +207,7 @@ function EcgTile({ ecg, onOpen }: { ecg: ExerciseDashboard['today']['latest_ecg'
       <div className="ex-tile-sub">
         {ecg ? `${fmtDateTime(ecg.recorded_at)} (${fmtTimeAgo(ecg.recorded_at)})` : t('today.noData')}
       </div>
+      {ecg && <div className="ex-tile-sub">{ecgSourceLabel(ecg.source, ecg.device)}</div>}
     </>
   );
   const color = vars({ '--tile-color': style?.color ?? 'var(--data-neutral)' });
@@ -216,16 +217,16 @@ function EcgTile({ ecg, onOpen }: { ecg: ExerciseDashboard['today']['latest_ecg'
       type="button"
       className="ex-tile ex-tile--link"
       title={ecg.classification}
-      aria-label={`${t('today.tiles.ecg')}: ${style?.short}, ${fmtDateTime(ecg.recorded_at)}. ${t('today.tiles.ecgOpen')}`}
+      aria-label={`${t('today.tiles.ecg')}: ${style?.short}, ${fmtDateTime(ecg.recorded_at)}, ${ecgSourceLabel(ecg.source, ecg.device)}. ${t('today.tiles.ecgOpen')}`}
       style={color}
-      onClick={() => onOpen(ecg.recorded_at)}
+      onClick={() => onOpen(ecgId(ecg.source, ecg.recorded_at))}
     >
       {body}
     </button>
   );
 }
 
-function TodayCard({ data, onOpenEcg }: { data: ExerciseDashboard; onOpenEcg: (recordedAt: string) => void }) {
+function TodayCard({ data, onOpenEcg }: { data: ExerciseDashboard; onOpenEcg: (ecgId: string) => void }) {
   const today = data.today;
   const { t } = useTranslation();
   const plan = today.planned;
@@ -1023,7 +1024,7 @@ export function ExerciseTab({ theme, onOpenSettings, onOpenCoach, onOpenEcg }: {
   theme: ThemeName;
   onOpenSettings: (section?: string) => void;
   onOpenCoach: () => void;
-  onOpenEcg: (recordedAt: string) => void;
+  onOpenEcg: (ecgId: string) => void;
 }) {
   const { t } = useTranslation();
   const { data, isLoading, isError, error } = useQuery({

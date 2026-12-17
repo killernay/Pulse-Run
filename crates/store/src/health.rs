@@ -8,27 +8,30 @@ use crate::{Ecg, EcgListItem, EcgWaveform, LabPanel, LabResult, PREFIX_END, Resu
 
 fn ecg_from_row(r: &Row<'_>) -> rusqlite::Result<Ecg> {
     Ok(Ecg {
-        recorded_local: r.get(0)?,
-        classification: r.get(1)?,
-        avg_hr: r.get(2)?,
-        source: r.get(3)?,
-        device: r.get(4)?,
+        source: r.get(0)?,
+        recorded_local: r.get(1)?,
+        classification: r.get(2)?,
+        raw_classification: r.get(3)?,
+        avg_hr: r.get(4)?,
+        device: r.get(5)?,
     })
 }
 
 fn put_ecg(conn: &Connection, e: &Ecg) -> Result<()> {
     conn.prepare_cached(
-        "INSERT INTO ecg (recorded_local, classification, avg_hr, source, device)
-         VALUES (?1, ?2, ?3, ?4, ?5)
-         ON CONFLICT (recorded_local) DO UPDATE SET
-             classification = excluded.classification, avg_hr = excluded.avg_hr,
-             source = excluded.source, device = excluded.device",
+        "INSERT INTO ecg (source, recorded_local, classification, raw_classification, avg_hr, device)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+         ON CONFLICT (source, recorded_local) DO UPDATE SET
+             classification = excluded.classification,
+             raw_classification = excluded.raw_classification,
+             avg_hr = excluded.avg_hr, device = excluded.device",
     )?
     .execute(params![
+        e.source,
         e.recorded_local,
         e.classification,
+        e.raw_classification,
         e.avg_hr,
-        e.source,
         e.device
     ])?;
     Ok(())
@@ -40,13 +43,14 @@ fn put_waveform(conn: &Connection, w: &EcgWaveform) -> Result<()> {
         blob.extend_from_slice(&v.to_le_bytes());
     }
     conn.prepare_cached(
-        "INSERT INTO ecg_waveform (recorded_local, lead, sample_rate_hz, unit, samples)
-         VALUES (?1, ?2, ?3, ?4, ?5)
-         ON CONFLICT (recorded_local) DO UPDATE SET
+        "INSERT INTO ecg_waveform (source, recorded_local, lead, sample_rate_hz, unit, samples)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+         ON CONFLICT (source, recorded_local) DO UPDATE SET
              lead = excluded.lead, sample_rate_hz = excluded.sample_rate_hz,
              unit = excluded.unit, samples = excluded.samples",
     )?
     .execute(params![
+        w.source,
         w.recorded_local,
         w.lead,
         w.sample_rate_hz,
@@ -57,7 +61,7 @@ fn put_waveform(conn: &Connection, w: &EcgWaveform) -> Result<()> {
 }
 
 impl Store {
-    /// Inserts or overwrites the recording at `recorded_local`. A stored waveform is kept.
+    /// Inserts or overwrites the recording at `(source, recorded_local)`. A stored waveform is kept.
     pub fn upsert_ecg(&self, e: &Ecg) -> Result<()> {
         put_ecg(&self.conn, e)
     }
@@ -79,28 +83,29 @@ impl Store {
         put_waveform(&self.conn, w)
     }
 
-    /// The waveform recorded at `recorded_local`, if one is stored.
-    pub fn ecg_waveform(&self, recorded_local: &str) -> Result<Option<EcgWaveform>> {
+    /// The waveform of the `source` recording at `recorded_local`, if one is stored.
+    pub fn ecg_waveform(&self, source: &str, recorded_local: &str) -> Result<Option<EcgWaveform>> {
         Ok(self
             .conn
             .prepare_cached(
-                "SELECT recorded_local, lead, sample_rate_hz, unit, samples FROM ecg_waveform
-                 WHERE recorded_local = ?1",
+                "SELECT source, recorded_local, lead, sample_rate_hz, unit, samples FROM ecg_waveform
+                 WHERE source = ?1 AND recorded_local = ?2",
             )?
-            .query_row([recorded_local], |r| {
-                let blob: Vec<u8> = r.get(4)?;
+            .query_row([source, recorded_local], |r| {
+                let blob: Vec<u8> = r.get(5)?;
                 if !blob.len().is_multiple_of(4) {
                     return Err(rusqlite::Error::FromSqlConversionFailure(
-                        4,
+                        5,
                         Type::Blob,
                         "ecg samples are not a whole number of f32".into(),
                     ));
                 }
                 Ok(EcgWaveform {
-                    recorded_local: r.get(0)?,
-                    lead: r.get(1)?,
-                    sample_rate_hz: r.get(2)?,
-                    unit: r.get(3)?,
+                    source: r.get(0)?,
+                    recorded_local: r.get(1)?,
+                    lead: r.get(2)?,
+                    sample_rate_hz: r.get(3)?,
+                    unit: r.get(4)?,
                     samples: blob
                         .as_chunks::<4>()
                         .0
@@ -112,19 +117,31 @@ impl Store {
             .optional()?)
     }
 
+    /// Whether the `source` recording at `recorded_local` already has samples stored.
+    pub fn has_ecg_waveform(&self, source: &str, recorded_local: &str) -> Result<bool> {
+        Ok(self
+            .conn
+            .prepare_cached(
+                "SELECT EXISTS (SELECT 1 FROM ecg_waveform WHERE source = ?1 AND recorded_local = ?2)",
+            )?
+            .query_row([source, recorded_local], |r| r.get(0))?)
+    }
+
     /// The newest `limit` recordings, newest first, with whether a waveform is stored.
     pub fn ecg_list(&self, limit: usize) -> Result<Vec<EcgListItem>> {
         let mut stmt = self.conn.prepare_cached(
-            "SELECT e.recorded_local, e.classification, e.device,
-                    EXISTS (SELECT 1 FROM ecg_waveform w WHERE w.recorded_local = e.recorded_local)
-             FROM ecg e ORDER BY e.recorded_local DESC LIMIT ?1",
+            "SELECT e.source, e.recorded_local, e.classification, e.device,
+                    EXISTS (SELECT 1 FROM ecg_waveform w
+                            WHERE w.source = e.source AND w.recorded_local = e.recorded_local)
+             FROM ecg e ORDER BY e.recorded_local DESC, e.source LIMIT ?1",
         )?;
         let rows = stmt.query_map([i64::try_from(limit).unwrap_or(i64::MAX)], |r| {
             Ok(EcgListItem {
-                recorded_local: r.get(0)?,
-                classification: r.get(1)?,
-                device: r.get(2)?,
-                has_waveform: r.get(3)?,
+                source: r.get(0)?,
+                recorded_local: r.get(1)?,
+                classification: r.get(2)?,
+                device: r.get(3)?,
+                has_waveform: r.get(4)?,
             })
         })?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
@@ -135,22 +152,22 @@ impl Store {
         Ok(self
             .conn
             .prepare_cached(
-                "SELECT recorded_local, classification, avg_hr, source, device FROM ecg
-                 ORDER BY recorded_local DESC LIMIT 1",
+                "SELECT source, recorded_local, classification, raw_classification, avg_hr, device FROM ecg
+                 ORDER BY recorded_local DESC, source LIMIT 1",
             )?
             .query_row([], ecg_from_row)
             .optional()?)
     }
 
-    /// The recording at exactly `recorded_local`.
-    pub fn ecg(&self, recorded_local: &str) -> Result<Option<Ecg>> {
+    /// The `source` recording at exactly `recorded_local`.
+    pub fn ecg(&self, source: &str, recorded_local: &str) -> Result<Option<Ecg>> {
         Ok(self
             .conn
             .prepare_cached(
-                "SELECT recorded_local, classification, avg_hr, source, device FROM ecg
-                 WHERE recorded_local = ?1",
+                "SELECT source, recorded_local, classification, raw_classification, avg_hr, device FROM ecg
+                 WHERE source = ?1 AND recorded_local = ?2",
             )?
-            .query_row([recorded_local], ecg_from_row)
+            .query_row([source, recorded_local], ecg_from_row)
             .optional()?)
     }
 
@@ -159,8 +176,8 @@ impl Store {
     pub fn ecg_range(&self, from: &str, to: &str) -> Result<Vec<Ecg>> {
         let to = format!("{to}{PREFIX_END}");
         let mut stmt = self.conn.prepare_cached(
-            "SELECT recorded_local, classification, avg_hr, source, device FROM ecg
-             WHERE recorded_local >= ?1 AND recorded_local <= ?2 ORDER BY recorded_local",
+            "SELECT source, recorded_local, classification, raw_classification, avg_hr, device FROM ecg
+             WHERE recorded_local >= ?1 AND recorded_local <= ?2 ORDER BY recorded_local, source",
         )?;
         let rows = stmt.query_map(params![from, to], ecg_from_row)?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
@@ -253,11 +270,13 @@ mod tests {
         let e = Ecg {
             recorded_local: "2026-11-12T08:00:00".into(),
             classification: "sinusRhythm".into(),
+            raw_classification: None,
             avg_hr: None,
             source: "apple".into(),
             device: None,
         };
         let w = EcgWaveform {
+            source: e.source.clone(),
             recorded_local: e.recorded_local.clone(),
             lead: "Lead I".into(),
             sample_rate_hz: 512.0,

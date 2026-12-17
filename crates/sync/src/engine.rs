@@ -39,6 +39,10 @@ pub struct SyncConfig {
     /// Activities started within this many days get their laps and HR zones fetched
     /// when they have none yet.
     pub detail_window_days: u64,
+    /// Days of ECG recordings listed in [`Mode::Incremental`], today included.
+    pub incremental_ecg_days: u64,
+    /// Days of ECG recordings listed in [`Mode::Backfill`].
+    pub backfill_ecg_days: u64,
 }
 
 impl Default for SyncConfig {
@@ -49,6 +53,8 @@ impl Default for SyncConfig {
             recent_activities: 20,
             backfill_activity_days: 120,
             detail_window_days: 120,
+            incremental_ecg_days: 30,
+            backfill_ecg_days: 730,
         }
     }
 }
@@ -67,6 +73,12 @@ pub struct SyncCounts {
     pub hr_zones: usize,
     pub sleep_nights: usize,
     pub sleep_stages: usize,
+    /// Garmin ECG recordings written (new ones, or ones whose samples were missing).
+    #[serde(default)]
+    pub ecgs: usize,
+    /// Of those, the recordings that got their waveform.
+    #[serde(default)]
+    pub ecg_waveforms: usize,
     /// Requests that failed without stopping the run (`what: error`).
     pub skipped: Vec<String>,
 }
@@ -82,6 +94,8 @@ impl SyncCounts {
             hr_zones: 0,
             sleep_nights: 0,
             sleep_stages: 0,
+            ecgs: 0,
+            ecg_waveforms: 0,
             skipped: Vec::new(),
         }
     }
@@ -92,6 +106,9 @@ impl SyncCounts {
             "{} metrics, {} activities, {} details, {} nights",
             self.metrics, self.activities, self.details, self.sleep_nights
         );
+        if self.ecgs > 0 {
+            s.push_str(&format!(", {} ECGs", self.ecgs));
+        }
         if !self.skipped.is_empty() {
             s.push_str(&format!(" ({} requests skipped)", self.skipped.len()));
         }
@@ -115,6 +132,15 @@ fn is_fatal(e: &garmin::Error) -> bool {
 fn is_not_found(e: &garmin::Error) -> bool {
     matches!(e, garmin::Error::Http { status: 404, .. })
 }
+
+/// Garmin asks for a fresh two-step verification before it shows ECG data (HTTP 400,
+/// `errorType: mfa_required`); signing in again with the code fixes it.
+fn is_mfa_required(e: &garmin::Error) -> bool {
+    matches!(e, garmin::Error::Http { status: 400, body } if body.contains("mfa_required"))
+}
+
+/// Recordings asked per ECG list request.
+const ECG_PAGE: u32 = 20;
 
 /// Passes `Ok` through, stops on a fatal error, and records any other error in
 /// `counts.skipped`.
@@ -232,6 +258,7 @@ impl SyncEngine {
                 .await?;
             self.activities(client, store, counts).await?;
             self.details(client, store, counts).await?;
+            self.ecgs(client, store, counts).await?;
         }
         Ok(())
     }
@@ -412,6 +439,91 @@ impl SyncEngine {
             }
         }
         Ok(())
+    }
+
+    /// ECG recordings of the window, newest first, each with its waveform. A recording that
+    /// already has samples stored is not fetched again. Accounts without the ECG feature
+    /// (404) have nothing to sync; a missing two-step verification is listed in
+    /// [`SyncCounts::skipped`].
+    ///
+    /// Garmin's list is paged by date: when a page is full the next request ends on the
+    /// oldest day it returned.
+    async fn ecgs(
+        &self,
+        client: &Client,
+        store: &Mutex<Store>,
+        counts: &mut SyncCounts,
+    ) -> Result<()> {
+        let days = match counts.mode {
+            Mode::Incremental => self.config.incremental_ecg_days,
+            Mode::Backfill => self.config.backfill_ecg_days,
+        };
+        let first = minus(self.today, days.max(1) - 1);
+        let mut last = self.today;
+        let mut devices: Option<Value> = None;
+        loop {
+            let r = client.ecg_list(first, last, ECG_PAGE, None).await;
+            let page = match r {
+                Err(e) if is_not_found(&e) => return Ok(()),
+                Err(e) if is_mfa_required(&e) => {
+                    counts.skipped.push(
+                        "ecg list: Garmin wants two-step verification again; sign in to Garmin in Settings"
+                            .into(),
+                    );
+                    return Ok(());
+                }
+                r => match soft(counts, "ecg list", r)? {
+                    Some(p) => p,
+                    None => return Ok(()),
+                },
+            };
+            let items: Vec<&Value> = rows(&page, Some("content")).collect();
+            let mut oldest: Option<NaiveDate> = None;
+            for item in &items {
+                let Some(summary) = map::ecg_summary(item) else {
+                    continue;
+                };
+                let local = &summary.ecg.recorded_local;
+                if let Some(d) = local
+                    .get(..10)
+                    .and_then(|d| NaiveDate::parse_from_str(d, "%Y-%m-%d").ok())
+                {
+                    oldest = Some(oldest.map_or(d, |o| o.min(d)));
+                }
+                if lock(store).has_ecg_waveform(GARMIN, local)? {
+                    continue;
+                }
+                let r = client.ecg(&summary.id).await;
+                let Some(detail) = soft(counts, format_args!("ecg {local}"), r)? else {
+                    continue;
+                };
+                let mut ecg = summary.ecg.clone();
+                // The recording's own header wins when the detail carries one.
+                if let Some(d) = detail.get("summary").and_then(map::ecg_summary) {
+                    ecg = d.ecg;
+                }
+                if ecg.device.is_none()
+                    && let Some(part) = &summary.part_number
+                {
+                    if devices.is_none() {
+                        let r = client.devices().await;
+                        devices = soft(counts, "devices", r)?;
+                    }
+                    ecg.device = devices
+                        .as_ref()
+                        .and_then(|d| map::device_name(d, part))
+                        .or_else(|| Some("Garmin".into()));
+                }
+                let waveform = map::ecg_waveform(&detail, &ecg.recorded_local);
+                lock(store).upsert_ecg_recording(&ecg, waveform.as_ref())?;
+                counts.ecgs += 1;
+                counts.ecg_waveforms += usize::from(waveform.is_some());
+            }
+            match oldest {
+                Some(o) if items.len() >= ECG_PAGE as usize && o < last && o >= first => last = o,
+                _ => return Ok(()),
+            }
+        }
     }
 }
 

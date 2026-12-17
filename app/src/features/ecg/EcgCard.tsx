@@ -8,7 +8,7 @@ import { CardHeader, Empty, vars } from '../../components/exercise/shared';
 import { fmtDateTime, fmtNum } from '../../i18n/format';
 import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion';
 import { EcgStrip } from './EcgStrip';
-import { ecgGroup, ecgStyle, type EcgGroup } from './ecg';
+import { ecgGroup, ecgId, ecgSourceLabel, ecgStyle, type EcgGroup } from './ecg';
 import './ecg.css';
 
 /** Section id other pages scroll to. */
@@ -16,7 +16,8 @@ export const ECG_CARD_ID = 'ecg-card';
 
 /** "Show this recording": `nonce` makes a repeated request for the same recording count again. */
 export interface EcgFocus {
-  at: string;
+  /** `ecgId(source, recorded_at)` of the recording. */
+  id: string;
   nonce: number;
 }
 
@@ -34,9 +35,24 @@ function ClassChip({ classification }: { classification: string }) {
   );
 }
 
-/** Notice for recordings imported before waveforms were stored, with a link to the import section. */
-function NoWaveform({ onOpenImport }: { onOpenImport: () => void }) {
+/** Which device a recording came from: Apple Watch, or the Garmin watch model. */
+function SourceBadge({ item }: { item: Pick<EcgListItem, 'source' | 'device'> }) {
+  return <span className={`chip ecg-src ecg-src--${item.source}`}>{ecgSourceLabel(item.source, item.device)}</span>;
+}
+
+/**
+ * Notice for a recording without samples: an Apple one imported before waveforms were stored (with a
+ * link to the import section), or a Garmin one Garmin sent no waveform for.
+ */
+function NoWaveform({ source, onOpenImport }: { source: string; onOpenImport: () => void }) {
   const { t } = useTranslation();
+  if (source === 'garmin') {
+    return (
+      <div className="notice ecg-notice" role="note">
+        <p>{t('ecg.noWaveformGarmin')}</p>
+      </div>
+    );
+  }
   return (
     <div className="notice ecg-notice" role="note">
       <p>{t('ecg.noWaveform')}</p>
@@ -49,8 +65,8 @@ function NoWaveform({ onOpenImport }: { onOpenImport: () => void }) {
 function Slot({ item, onOpenImport }: { item: EcgListItem; onOpenImport: () => void }) {
   const { t } = useTranslation();
   const wave = useQuery({
-    queryKey: ['ecgWaveform', item.recorded_at],
-    queryFn: () => api.ecgWaveform(item.recorded_at),
+    queryKey: ['ecgWaveform', item.source, item.recorded_at],
+    queryFn: () => api.ecgWaveform(item.source, item.recorded_at),
     enabled: item.has_waveform,
     staleTime: Infinity,
     retry: (n, err) => n < 1 && !(err instanceof ApiError && err.code === 'not_found'),
@@ -61,16 +77,17 @@ function Slot({ item, onOpenImport }: { item: EcgListItem; onOpenImport: () => v
     <figure className="ecg-slot">
       <figcaption className="ecg-slot-head">
         <strong className="num">{fmtDateTime(item.recorded_at)}</strong>
+        <SourceBadge item={item} />
         <ClassChip classification={item.classification} />
         {w && (
           <span className="ecg-meta num">
             {t('ecg.meta', { lead: w.lead, rate: fmtNum(w.sample_rate_hz, 0), seconds: fmtNum(w.samples.length / w.sample_rate_hz, 0) })}
           </span>
         )}
-        {item.device && <span className="ecg-meta">{item.device}</span>}
+        {item.device && item.source !== 'garmin' && <span className="ecg-meta">{item.device}</span>}
       </figcaption>
       {missing ? (
-        <NoWaveform onOpenImport={onOpenImport} />
+        <NoWaveform source={item.source} onOpenImport={onOpenImport} />
       ) : wave.isError ? (
         <p className="status-bad" role="alert">{t('ecg.loadError', { error: errorText(wave.error) })}</p>
       ) : w ? (
@@ -82,9 +99,13 @@ function Slot({ item, onOpenImport }: { item: EcgListItem; onOpenImport: () => v
   );
 }
 
+function findEcg(items: EcgListItem[], id: string | null): EcgListItem | null {
+  return items.find((i) => ecgId(i.source, i.recorded_at) === id) ?? null;
+}
+
 function rowLabel(item: EcgListItem, slot: string | null, t: TFunction): string {
-  const parts = [fmtDateTime(item.recorded_at), item.classification || t('ecg.unclassified')];
-  if (item.device) parts.push(item.device);
+  const parts = [fmtDateTime(item.recorded_at), ecgSourceLabel(item.source, item.device), item.classification || t('ecg.unclassified')];
+  if (item.device && item.source !== 'garmin') parts.push(item.device);
   if (!item.has_waveform) parts.push(t('ecg.rowNoWaveform'));
   if (slot) parts.push(slot);
   return parts.join(', ');
@@ -110,14 +131,14 @@ export function EcgCard({ focus, settled, onOpenSettings }: {
   const handled = useRef(0);
   const openImport = () => onOpenSettings('import-data');
 
-  const byTime = (at: string | null) => items.find((i) => i.recorded_at === at) ?? null;
   // Defaults: the newest recording with a trace on top; for Compare, the newest one of the other kind below it.
-  const top = byTime(slots[0]) ?? items.find((i) => i.has_waveform) ?? items[0] ?? null;
+  const top = findEcg(items, slots[0]) ?? items.find((i) => i.has_waveform) ?? items[0] ?? null;
   const lower = useMemo(() => {
     if (!compare || !top) return null;
-    const chosen = items.find((i) => i.recorded_at === slots[1]);
+    const chosen = findEcg(items, slots[1]);
     if (chosen) return chosen;
-    const others = items.filter((i) => i.has_waveform && i.recorded_at !== top.recorded_at);
+    const topId = ecgId(top.source, top.recorded_at);
+    const others = items.filter((i) => i.has_waveform && ecgId(i.source, i.recorded_at) !== topId);
     return others.find((i) => ecgGroup(i.classification) !== ecgGroup(top.classification)) ?? others[0] ?? null;
   }, [compare, items, slots, top]);
 
@@ -125,15 +146,16 @@ export function EcgCard({ focus, settled, onOpenSettings }: {
     () => items.filter((i) => filter === 'all' || ecgGroup(i.classification) === filter),
     [items, filter],
   );
-  const missingCount = items.filter((i) => !i.has_waveform).length;
+  // The re-import hint is about Apple recordings; a Garmin one without samples is not fixed by importing.
+  const missingCount = items.filter((i) => !i.has_waveform && i.source !== 'garmin').length;
 
   // A request from Today: show that recording on top (single view), then scroll here once the page has settled.
   const [pending, setPending] = useState(0);
   useEffect(() => {
     if (!focus || focus.nonce === handled.current || !list.isSuccess) return;
     handled.current = focus.nonce;
-    if (items.some((i) => i.recorded_at === focus.at)) {
-      setSlots([focus.at, null]);
+    if (items.some((i) => ecgId(i.source, i.recorded_at) === focus.id)) {
+      setSlots([focus.id, null]);
       setCompare(false);
       setActive(0);
       setFilter('all');
@@ -147,17 +169,18 @@ export function EcgCard({ focus, settled, onOpenSettings }: {
     setPending(0);
   }, [pending, settled, reduced]);
 
+  /** `at` is an `ecgId`. */
   const choose = (at: string) => {
     if (!compare) setSlots([at, slots[1]]);
     else if (active === 0) {
       setSlots([at, slots[1]]);
       setActive(1);
-    } else setSlots([top?.recorded_at ?? at, at]);
+    } else setSlots([top ? ecgId(top.source, top.recorded_at) : at, at]);
   };
   const toggleCompare = () => {
     setCompare((c) => !c);
     setActive(compare ? 0 : 1);
-    if (!compare) setSlots([top?.recorded_at ?? null, null]);
+    if (!compare) setSlots([top ? ecgId(top.source, top.recorded_at) : null, null]);
   };
 
   const at = Math.min(cursor, Math.max(visible.length - 1, 0));
@@ -177,7 +200,9 @@ export function EcgCard({ focus, settled, onOpenSettings }: {
 
   /** Which strip shows `i`: 0 top, 1 below, null none. */
   const slotOf = (i: EcgListItem): 0 | 1 | null =>
-    top && i.recorded_at === top.recorded_at ? 0 : lower && i.recorded_at === lower.recorded_at ? 1 : null;
+    top && i.source === top.source && i.recorded_at === top.recorded_at ? 0
+    : lower && i.source === lower.source && i.recorded_at === lower.recorded_at ? 1
+    : null;
   const slotText = (s: 0 | 1 | null) => (s == null ? null : t(!compare ? 'ecg.shown' : s === 0 ? 'ecg.shownTop' : 'ecg.shownLower'));
 
   return (
@@ -224,7 +249,7 @@ export function EcgCard({ focus, settled, onOpenSettings }: {
               {visible.map((i, n) => {
                 const slot = slotOf(i);
                 return (
-                  <li key={i.recorded_at}>
+                  <li key={ecgId(i.source, i.recorded_at)}>
                     <button
                       type="button"
                       className={`ecg-row${slot != null ? ' ecg-row--on' : ''}${i.has_waveform ? '' : ' ecg-row--bare'}`}
@@ -233,9 +258,10 @@ export function EcgCard({ focus, settled, onOpenSettings }: {
                       aria-label={rowLabel(i, slotText(slot), t)}
                       tabIndex={n === at ? 0 : -1}
                       onFocus={() => setCursor(n)}
-                      onClick={() => choose(i.recorded_at)}
+                      onClick={() => choose(ecgId(i.source, i.recorded_at))}
                     >
                       <span className="ecg-row-when num">{fmtDateTime(i.recorded_at)}</span>
+                      <SourceBadge item={i} />
                       <ClassChip classification={i.classification} />
                       {slot != null && <span className="ecg-row-slot" aria-hidden>{compare ? slot + 1 : '●'}</span>}
                     </button>

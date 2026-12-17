@@ -468,6 +468,9 @@ pub struct Readiness {
 pub struct LatestEcg {
     pub recorded_at: String,
     pub classification: String,
+    /// `apple` or `garmin`: the newest recording of either source.
+    pub source: String,
+    pub device: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -1185,6 +1188,8 @@ pub fn dashboard(store: &Store, today: NaiveDate, days: u32) -> Result<ExerciseD
             latest_ecg: ecg.map(|e| LatestEcg {
                 recorded_at: e.recorded_local,
                 classification: e.classification,
+                source: e.source,
+                device: e.device,
             }),
             last_sleep,
             planned,

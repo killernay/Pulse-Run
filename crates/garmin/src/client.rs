@@ -54,6 +54,18 @@ pub(crate) enum Api {
     Connect,
     /// `personal.connectapi.garmin.com` with the Personal API access token.
     Personal,
+    /// `ghs.garmin.com` (ECG service): the same DI bearer as [`Api::Connect`], another host.
+    Ghs,
+}
+
+impl Api {
+    /// Which login the requests are authenticated with.
+    fn auth(self) -> Api {
+        match self {
+            Api::Ghs => Api::Connect,
+            other => other,
+        }
+    }
 }
 
 type TokensCallback = dyn Fn(&Tokens) + Send + Sync;
@@ -121,7 +133,7 @@ impl Client {
 
     async fn refresh_locked(&self, tokens: &mut Tokens, api: Api) -> Result<()> {
         let new = match api {
-            Api::Connect => self.auth.refresh(tokens).await?,
+            Api::Connect | Api::Ghs => self.auth.refresh(tokens).await?,
             Api::Personal => {
                 let key = tokens
                     .personal
@@ -145,7 +157,7 @@ impl Client {
         let margin = self.config.refresh_margin.as_secs() as i64;
         let now = now_unix();
         let exp = match api {
-            Api::Connect => {
+            Api::Connect | Api::Ghs => {
                 if !guard.has_session() {
                     return Err(Error::SessionDead("these tokens hold no connectapi login".into()));
                 }
@@ -162,7 +174,7 @@ impl Client {
             && now > exp - margin
         {
             let can_refresh = match api {
-                Api::Connect => guard.di_refresh_token.is_some(),
+                Api::Connect | Api::Ghs => guard.di_refresh_token.is_some(),
                 Api::Personal => true,
             };
             if can_refresh {
@@ -187,7 +199,7 @@ impl Client {
                 let headers = vec![("Authorization".into(), format!("Bearer {token}")), ("Accept".into(), "application/json".into())];
                 (hosts.personal_api.clone(), headers, token)
             }
-            Api::Connect => {
+            Api::Connect | Api::Ghs => {
                 if let Some(di) = t.di_token.as_deref() {
                     let mut headers: Vec<(String, String)> =
                         native_headers().iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
@@ -215,7 +227,7 @@ impl Client {
     async fn refresh_after_401(&self, api: Api, used_token: &str) -> Result<()> {
         let mut guard = self.tokens.lock().await;
         let current = match api {
-            Api::Connect => guard.di_token.clone().or_else(|| guard.jwt_web.clone()),
+            Api::Connect | Api::Ghs => guard.di_token.clone().or_else(|| guard.jwt_web.clone()),
             Api::Personal => guard.personal.as_ref().and_then(|p| p.access_token.clone()),
         };
         if current.as_deref() != Some(used_token) {
@@ -252,7 +264,11 @@ impl Client {
         query: &[(&str, String)],
         body: Option<&Value>,
     ) -> Result<Value> {
-        let (mut base, mut auth_headers, mut used_token) = self.credentials(api).await?;
+        let login = api.auth();
+        let (mut base, mut auth_headers, mut used_token) = self.credentials(login).await?;
+        if api == Api::Ghs {
+            base = self.auth.hosts().ghs.clone();
+        }
         let mut refreshed = false;
         let mut rate_limited = 0u32;
         let mut network_errors = 0u32;
@@ -297,9 +313,12 @@ impl Client {
                         return Err(Error::SessionDead(format!("HTTP 401 on {path} after a token refresh")));
                     }
                     refreshed = true;
-                    self.refresh_after_401(api, &used_token).await?;
+                    self.refresh_after_401(login, &used_token).await?;
                     let guard = self.tokens.lock().await;
-                    (base, auth_headers, used_token) = self.headers_for(&guard, api);
+                    (base, auth_headers, used_token) = self.headers_for(&guard, login);
+                    if api == Api::Ghs {
+                        base = self.auth.hosts().ghs.clone();
+                    }
                 }
                 403 => return Err(Error::Blocked(format!("HTTP 403 on {path}"))),
                 204 => return Ok(Value::Null),

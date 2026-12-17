@@ -1,0 +1,45 @@
+{
+  "content": [
+    {
+      "detailId": "00000000-0000-4000-8000-000000000001",
+      "deviceInfo": {
+        "firmwareVersion": "5.31",
+        "partNumber": "006-B4954-00",
+        "productId": 4954,
+        "productName": ""
+      },
+      "ecgAppVersion": "1.1.4",
+      "healthDeviceId": "10000001",
+      "heartRateAverage": 69.0,
+      "mountingSide": "LEFT",
+      "rhythmClassification": "SINUS_NORMAL",
+      "rmssdHrv": 68,
+      "startTime": 1797488103000,
+      "startTimeLocal": "2026-12-17T13:15:03.0",
+      "symptoms": [],
+      "timeZoneOffsetInSeconds": 25200,
+      "udi": "(01)00000000000000(10)1.1.4"
+    },
+    {
+      "detailId": "00000000-0000-4000-8000-000000000002",
+      "deviceInfo": {
+        "firmwareVersion": "5.31",
+        "partNumber": "006-B4954-00",
+        "productId": 4954,
+        "productName": ""
+      },
+      "ecgAppVersion": "1.1.4",
+      "healthDeviceId": "10000001",
+      "heartRateAverage": 112.0,
+      "mountingSide": "LEFT",
+      "rhythmClassification": "AFIB",
+      "rmssdHrv": 41,
+      "startTime": 1797401703000,
+      "startTimeLocal": "2026-12-16T13:15:03.0",
+      "symptoms": [],
+      "timeZoneOffsetInSeconds": 25200,
+      "udi": "(01)00000000000000(10)1.1.4"
+    }
+  ],
+  "transformErrors": []
+}

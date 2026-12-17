@@ -267,7 +267,7 @@
   },
   "ecg": {
     "title": "ECG",
-    "subtitle": "Apple Watch recordings · the classification is Apple's — Pulse Run does not interpret the trace",
+    "subtitle": "Apple Watch and Garmin recordings · the classification is the device's — Pulse Run does not interpret the trace",
     "filterLabel": "Filter by classification",
     "filter": {
       "all": "All",
@@ -280,7 +280,7 @@
     "slotLower": "Lower strip",
     "compareEmpty": "Choose a second recording to compare",
     "listLabel": "ECG recordings",
-    "empty": "No ECG recordings yet. Import your Apple Health export (Settings → Import data) to see them here.",
+    "empty": "No ECG recordings yet. Sync Garmin (recordings from the ECG app on your watch) or import your Apple Health export (Settings → Import data) to see them here.",
     "filterEmpty": "No recordings with this classification",
     "unclassified": "No classification",
     "rowNoWaveform": "no waveform stored",
@@ -289,6 +289,7 @@
     "shownLower": "shown on the lower strip",
     "someMissing": "{{n}} older recordings have no waveform stored yet. Re-import the Apple Health export to add it.",
     "noWaveform": "No waveform is stored for this recording. It was imported before waveforms were saved — re-import your Apple Health export (Settings → Import data) to add it.",
+    "noWaveformGarmin": "No waveform from Garmin for this recording. Garmin sent only the summary (rhythm label and heart rate), so there is no trace to draw.",
     "openImport": "Open Import data",
     "loading": "Loading the trace…",
     "loadError": "Couldn't load ECG data: {{error}}",
@@ -296,8 +297,8 @@
     "stripLabel": "ECG trace, {{when}}, {{classification}}, {{lead}}, {{seconds}} seconds, 25 mm/s, 10 mm/mV",
     "scrollLabel": "ECG paper — scroll sideways to see all of it",
     "unitUnsupported": "This recording uses a voltage unit the viewer can't draw ({{unit}}).",
-    "legend": "25 mm/s · 10 mm/mV · Lead I (Apple Watch)",
-    "disclaimer": "Pulse Run shows the trace and Apple's own classification as exported. It doesn't read the trace or measure heart rate from it — show recordings that worry you to your doctor."
+    "legend": "25 mm/s · 10 mm/mV · Lead I",
+    "disclaimer": "Pulse Run shows the trace and the device's own classification as it was reported (Garmin's is renamed to the matching Apple label). It doesn't read the trace or measure heart rate from it — show recordings that worry you to your doctor."
   },
   "plan": {
     "kind": {

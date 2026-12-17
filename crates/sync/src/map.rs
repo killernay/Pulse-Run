@@ -9,7 +9,10 @@
 use chrono::{DateTime, Days, NaiveDate, NaiveDateTime};
 use pulse_core::source::GARMIN;
 use serde_json::Value;
-use store::{Activity, ActivityKind, ActivityLap, HrZone, MetricDaily, SleepNight, SleepStage};
+use store::{
+    Activity, ActivityKind, ActivityLap, Ecg, EcgWaveform, HrZone, MetricDaily, SleepNight,
+    SleepStage,
+};
 
 /// Metric names and units written by the sync (see the core README).
 pub mod metric {

@@ -24,7 +24,19 @@ export function ecgGroup(classification: string): EcgGroup {
   return 'other';
 }
 
-/** Apple's classification as a short label and a status color (Today's ECG tile and the ECG list). */
+/** Identity of a recording across sources: the same second on an Apple Watch and a Garmin is two recordings. */
+export function ecgId(source: string, recordedAt: string): string {
+  return `${source}|${recordedAt}`;
+}
+
+/** Where a recording came from, for the badge: "Apple Watch", or the Garmin watch model ("Garmin" when unknown). */
+export function ecgSourceLabel(source: string, device: string | null): string {
+  if (source === 'garmin') return device?.trim() || 'Garmin';
+  if (source === 'apple') return 'Apple Watch';
+  return source;
+}
+
+/** The device's classification as a short label and a status color (Today's ECG tile and the ECG list). */
 export function ecgStyle(classification: string): { short: string; color: string } {
   const g = ecgGroup(classification);
   if (g === 'sinus') return { short: 'Sinus', color: 'var(--good)' };

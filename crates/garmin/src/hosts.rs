@@ -12,6 +12,8 @@ pub struct Hosts {
     pub di_token_url: String,
     /// `https://personal.connectapi.garmin.com`
     pub personal_api: String,
+    /// `https://ghs.garmin.com` (the ECG service).
+    pub ghs: String,
 }
 
 /// Python `DI_TOKEN_URL`.
@@ -34,6 +36,7 @@ impl Hosts {
             connectapi: format!("https://connectapi.{domain}"),
             di_token_url: DI_TOKEN_URL.into(),
             personal_api: "https://personal.connectapi.garmin.com".into(),
+            ghs: format!("https://ghs.{domain}"),
         }
     }
 
@@ -46,6 +49,7 @@ impl Hosts {
             connectapi: b.into(),
             di_token_url: format!("{b}/di-oauth2-service/oauth/token"),
             personal_api: b.into(),
+            ghs: b.into(),
         }
     }
 

@@ -125,8 +125,8 @@ export function App() {
   };
 
   /** Today's ECG tile: open the Recovery page's ECG card on that recording. */
-  const openEcg = (at: string) => {
-    setEcgFocus((f) => ({ at, nonce: (f?.nonce ?? 0) + 1 }));
+  const openEcg = (id: string) => {
+    setEcgFocus((f) => ({ id, nonce: (f?.nonce ?? 0) + 1 }));
     navigate('recovery');
   };
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LEAD_MM, MM_PER_S, ROW_MM, buildStrip, ecgGroup, ecgStyle, gridPaths, millivoltsPerUnit } from './ecg';
+import { LEAD_MM, MM_PER_S, ROW_MM, buildStrip, ecgGroup, ecgId, ecgSourceLabel, ecgStyle, gridPaths, millivoltsPerUnit } from './ecg';
 
 describe('ecg paper geometry', () => {
   it('maps units to millivolts', () => {
@@ -44,5 +44,18 @@ describe('ecg paper geometry', () => {
     expect(ecgGroup('Inconclusive')).toBe('other');
     expect(ecgStyle('Atrial Fibrillation')).toEqual({ short: 'AF', color: 'var(--bad)' });
     expect(ecgStyle('Heart Rate Over 120').color).toBe('var(--warn)');
+  });
+});
+
+describe('ecg sources', () => {
+  it('keeps the same second on two devices apart', () => {
+    expect(ecgId('apple', '2026-12-17T13:15:03')).not.toBe(ecgId('garmin', '2026-12-17T13:15:03'));
+  });
+
+  it('labels the badge with the watch', () => {
+    expect(ecgSourceLabel('apple', 'Watch7,9')).toBe('Apple Watch');
+    expect(ecgSourceLabel('garmin', 'fenix 9 Pro - 51 mm')).toBe('fenix 9 Pro - 51 mm');
+    expect(ecgSourceLabel('garmin', null)).toBe('Garmin');
+    expect(ecgSourceLabel('garmin', '  ')).toBe('Garmin');
   });
 });

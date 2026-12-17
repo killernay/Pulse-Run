@@ -9,6 +9,7 @@ const MIGRATIONS: &[(i64, &str)] = &[
     (3, include_str!("../migrations/0003_ride.sql")),
     (4, include_str!("../migrations/0004_ai_history.sql")),
     (5, include_str!("../migrations/0005_ecg_waveform.sql")),
+    (6, include_str!("../migrations/0006_ecg_source_key.sql")),
 ];
 
 pub(crate) fn run(conn: &mut Connection) -> Result<()> {
@@ -148,7 +149,7 @@ mod tests {
     }
 
     #[test]
-    fn v5_adds_waveforms_and_keeps_existing_ecgs() {
+    fn v5_adds_waveforms_and_v6_rekeys_ecgs_by_source() {
         let mut conn = at_version(4);
         conn.execute(
             "INSERT INTO ecg (recorded_local, classification, avg_hr, source, device)
@@ -157,7 +158,7 @@ mod tests {
         )
         .unwrap();
         run(&mut conn).unwrap();
-        assert_eq!(current_version(&conn).unwrap(), 5);
+        assert_eq!(current_version(&conn).unwrap(), 6);
         let kept: (String, String) = conn
             .query_row("SELECT recorded_local, classification FROM ecg", [], |r| {
                 Ok((r.get(0)?, r.get(1)?))
@@ -171,7 +172,29 @@ mod tests {
             .query_row("SELECT COUNT(*) FROM ecg_waveform", [], |r| r.get(0))
             .unwrap();
         assert_eq!(waveforms, 0);
-        // The stored recording takes a waveform once the v5 table exists.
+        // The stored recording takes a waveform, and a Garmin recording in the same second
+        // is a separate row.
+        conn.execute(
+            "INSERT INTO ecg_waveform VALUES ('apple', '2026-11-18T15:31:31', 'Lead I', 512.0, 'µV', x'0000803f')",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO ecg (source, recorded_local, classification) VALUES ('garmin', '2026-11-18T15:31:31', 'x')",
+            [],
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn v6_keeps_waveforms_of_existing_recordings() {
+        let mut conn = at_version(5);
+        conn.execute(
+            "INSERT INTO ecg (recorded_local, classification, avg_hr, source, device)
+             VALUES ('2026-11-18T15:31:31', 'Sinus Rhythm', 71.0, 'apple', 'Watch7,9')",
+            [],
+        )
+        .unwrap();
         conn.execute(
             "INSERT INTO ecg_waveform VALUES ('2026-11-18T15:31:31', 'Lead I', 512.0, 'µV', x'0000803f')",
             [],

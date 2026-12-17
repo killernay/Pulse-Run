@@ -269,6 +269,7 @@ fn seeded() -> Store {
     s.upsert_ecg(&Ecg {
         recorded_local: "2026-11-18T15:31:31".into(),
         classification: "Sinus Rhythm".into(),
+        raw_classification: None,
         avg_hr: None,
         source: "apple".into(),
         device: None,

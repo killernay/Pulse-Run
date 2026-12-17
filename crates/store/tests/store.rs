@@ -93,14 +93,14 @@ fn migrations_are_idempotent_on_disk() {
     let _ = std::fs::remove_file(&path);
     {
         let s = Store::open(&path).unwrap();
-        assert_eq!(s.schema_version().unwrap(), 5);
+        assert_eq!(s.schema_version().unwrap(), 6);
         s.upsert_metric(&metric("garmin", "resting_hr", "2026-11-01", 58.0))
             .unwrap();
     }
     // Re-open twice: no migration re-run, data intact.
     for _ in 0..2 {
         let s = Store::open(&path).unwrap();
-        assert_eq!(s.schema_version().unwrap(), 5);
+        assert_eq!(s.schema_version().unwrap(), 6);
         let rows = s
             .metrics_range("resting_hr", None, "2026-11-01", "2026-11-01")
             .unwrap();
@@ -447,6 +447,7 @@ fn ecg_upsert_and_latest() {
     let e = |t: &str, c: &str| Ecg {
         recorded_local: t.into(),
         classification: c.into(),
+        raw_classification: None,
         avg_hr: Some(80.0),
         source: "apple".into(),
         device: Some("Watch".into()),
@@ -467,6 +468,7 @@ fn ecg_row(t: &str, c: &str) -> Ecg {
     Ecg {
         recorded_local: t.into(),
         classification: c.into(),
+        raw_classification: None,
         avg_hr: None,
         source: "apple".into(),
         device: Some("Watch".into()),
@@ -475,6 +477,7 @@ fn ecg_row(t: &str, c: &str) -> Ecg {
 
 fn waveform(t: &str, samples: Vec<f32>) -> EcgWaveform {
     EcgWaveform {
+        source: "apple".into(),
         recorded_local: t.into(),
         lead: "Lead I".into(),
         sample_rate_hz: 512.0,
@@ -487,20 +490,20 @@ fn waveform(t: &str, samples: Vec<f32>) -> EcgWaveform {
 fn ecg_waveform_round_trip_and_replace() {
     let s = mem();
     let t = "2026-11-12T08:00:00";
-    assert!(s.ecg_waveform(t).unwrap().is_none());
+    assert!(s.ecg_waveform("apple", t).unwrap().is_none());
     let w = waveform(t, vec![-12.345, 0.0, 1e-3, 3000.5, f32::MIN_POSITIVE]);
     s.upsert_ecg_recording(&ecg_row(t, "sinusRhythm"), Some(&w))
         .unwrap();
-    assert_eq!(s.ecg_waveform(t).unwrap().unwrap(), w);
+    assert_eq!(s.ecg_waveform("apple", t).unwrap().unwrap(), w);
 
     // Re-import replaces the samples and the ecg row; a header-only re-import keeps them.
     let w2 = waveform(t, vec![1.0, 2.0]);
     s.upsert_ecg_recording(&ecg_row(t, "atrialFibrillation"), Some(&w2))
         .unwrap();
-    assert_eq!(s.ecg_waveform(t).unwrap().unwrap(), w2);
+    assert_eq!(s.ecg_waveform("apple", t).unwrap().unwrap(), w2);
     s.upsert_ecg_recording(&ecg_row(t, "sinusRhythm"), None)
         .unwrap();
-    assert_eq!(s.ecg_waveform(t).unwrap().unwrap(), w2);
+    assert_eq!(s.ecg_waveform("apple", t).unwrap().unwrap(), w2);
     assert_eq!(
         s.latest_ecg().unwrap().unwrap().classification,
         "sinusRhythm"

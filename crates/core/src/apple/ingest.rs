@@ -255,6 +255,7 @@ fn parse_hae(data: &Value) -> Result<Parsed> {
                     .and_then(Value::as_str)
                     .unwrap_or("")
                     .into(),
+                raw_classification: None,
                 avg_hr: present(e.get("averageHeartRate")).map(number).transpose()?,
                 source: APPLE.into(),
                 device: e.get("source").and_then(Value::as_str).map(Into::into),

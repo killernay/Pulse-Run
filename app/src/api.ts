@@ -142,7 +142,7 @@ export interface ExerciseToday {
   body_battery_high: number | null;
   rhr: number | null;
   hrv: number | null;
-  latest_ecg: { recorded_at: string; classification: string } | null;
+  latest_ecg: { recorded_at: string; classification: string; source: string; device: string | null } | null;
   last_sleep: { date: string; hours: number | null; source: string | null; score: number | null } | null;
   planned: { title: string; kind: PlanKind; detail: string; workout_key: string | null } | null;
 }
@@ -440,22 +440,26 @@ export interface Recovery {
 // ── ECG viewer ───────────────────────────────────────────────────────────────
 
 export interface EcgListItem {
+  /** `apple` or `garmin`; with `recorded_at` it identifies the recording. */
+  source: string;
   /** Local time of the recording (same key as `TodayData.latest_ecg.recorded_at`). */
   recorded_at: string;
-  /** Apple's classification, as exported. */
+  /** The device's classification (Garmin's is mapped to the Apple labels). */
   classification: string;
+  /** Garmin: the watch model; Apple: the exported device id. */
   device: string | null;
-  /** False for recordings imported before waveforms were stored: import the Apple Health export again. */
+  /** False for Apple recordings imported before waveforms were stored, and for Garmin recordings Garmin sent no samples for. */
   has_waveform: boolean;
 }
 
 export interface EcgWaveform {
+  source: string;
   recorded_at: string;
   classification: string;
   /** e.g. "Lead I". */
   lead: string;
   sample_rate_hz: number;
-  /** Unit of `samples`, e.g. "µV". */
+  /** Unit of `samples`: "µV" (Apple Watch) or "mV" (Garmin). */
   unit: string;
   samples: number[];
 }
@@ -966,10 +970,10 @@ export const api = {
   doctorReport: (days: number) => call<DoctorReport>('doctor_report', { days }),
   recovery: (days: number) => call<Recovery>('recovery', { days }),
 
-  /** Apple Watch ECG recordings, newest first. */
+  /** ECG recordings of every source (Apple Watch, Garmin), newest first. */
   ecgList: (limit?: number) => call<EcgListItem[]>('ecg_list', { limit }),
   /** One recording's samples; rejects with code `not_found` when none are stored. */
-  ecgWaveform: (recordedAt: string) => call<EcgWaveform>('ecg_waveform', { recorded_at: recordedAt }),
+  ecgWaveform: (source: string, recordedAt: string) => call<EcgWaveform>('ecg_waveform', { source, recorded_at: recordedAt }),
 
   planGet: () => call<PlanData>('plan_get'),
   planPushGarmin: () => call<PushResult>('plan_push_garmin'),
@@ -1166,9 +1170,10 @@ function mockEcgList(): EcgListItem[] {
   const base = new Date();
   base.setHours(7, 30, 0, 0);
   return MOCK_ECG_CLASSES.map((classification, i) => ({
+    source: i % 4 === 1 ? 'garmin' : 'apple',
     recorded_at: localIso(new Date(base.getTime() - (i * 3 + 1) * 86_400_000 + (i % 3) * 3_600_000)),
     classification,
-    device: 'Watch7,9',
+    device: i % 4 === 1 ? 'fenix 9 Pro - 51 mm' : 'Watch7,9',
     has_waveform: mode !== 'nowaveform' && i < MOCK_ECG_CLASSES.length - 3,
   }));
 }
@@ -1188,16 +1193,19 @@ async function devFallback(cmd: string, args: Record<string, unknown>): Promise<
     case 'ecg_list':
       return mockEcgList().slice(0, typeof args.limit === 'number' ? args.limit : undefined);
     case 'ecg_waveform': {
-      const item = mockEcgList().find((e) => e.recorded_at === args.recorded_at);
+      const item = mockEcgList().find((e) => e.source === args.source && e.recorded_at === args.recorded_at);
       if (!item?.has_waveform) throw new ApiError('not_found', `no ECG waveform at ${String(args.recorded_at)}`);
       await delay(120);
+      const garmin = item.source === 'garmin';
+      const samples = syntheticEcg(hashString(item.recorded_at), ecgGroup(item.classification) === 'af');
       return {
+        source: item.source,
         recorded_at: item.recorded_at,
         classification: item.classification,
         lead: 'Lead I',
         sample_rate_hz: SYNTHETIC_RATE_HZ,
-        unit: 'µV',
-        samples: syntheticEcg(hashString(item.recorded_at), ecgGroup(item.classification) === 'af'),
+        unit: garmin ? 'mV' : 'µV',
+        samples: garmin ? samples.map((v) => v / 1000) : samples,
       } satisfies EcgWaveform;
     }
     case 'lab_report_extensions':

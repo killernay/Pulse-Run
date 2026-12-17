@@ -197,6 +197,7 @@ fn doctor_report_matches_reference_rules() {
         s.upsert_ecg(&Ecg {
             recorded_local: at.into(),
             classification: class.into(),
+            raw_classification: None,
             avg_hr: None,
             source: "apple".into(),
             device: None,
