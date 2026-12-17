@@ -88,14 +88,25 @@ pub struct Client {
 
 impl std::fmt::Debug for Client {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Client").field("hosts", self.auth.hosts()).field("config", &self.config).finish_non_exhaustive()
+        f.debug_struct("Client")
+            .field("hosts", self.auth.hosts())
+            .field("config", &self.config)
+            .finish_non_exhaustive()
     }
 }
 
 impl Client {
     /// Real Garmin hosts and default limits.
-    pub fn new(tokens: Tokens, on_tokens_changed: impl Fn(&Tokens) + Send + Sync + 'static) -> Self {
-        Self::with_options(tokens, on_tokens_changed, Auth::new(), ClientConfig::default())
+    pub fn new(
+        tokens: Tokens,
+        on_tokens_changed: impl Fn(&Tokens) + Send + Sync + 'static,
+    ) -> Self {
+        Self::with_options(
+            tokens,
+            on_tokens_changed,
+            Auth::new(),
+            ClientConfig::default(),
+        )
     }
 
     /// Custom hosts/transports (via `auth`) and limits.
@@ -139,9 +150,14 @@ impl Client {
                     .personal
                     .as_ref()
                     .map(|p| p.api_key.clone())
-                    .ok_or_else(|| Error::InvalidInput("these tokens hold no Personal API key".into()))?;
+                    .ok_or_else(|| {
+                        Error::InvalidInput("these tokens hold no Personal API key".into())
+                    })?;
                 let personal = self.auth.exchange_api_key(&key).await?;
-                Tokens { personal: Some(personal), ..tokens.clone() }
+                Tokens {
+                    personal: Some(personal),
+                    ..tokens.clone()
+                }
             }
         };
         *tokens = new;
@@ -159,15 +175,27 @@ impl Client {
         let exp = match api {
             Api::Connect | Api::Ghs => {
                 if !guard.has_session() {
-                    return Err(Error::SessionDead("these tokens hold no connectapi login".into()));
+                    return Err(Error::SessionDead(
+                        "these tokens hold no connectapi login".into(),
+                    ));
                 }
                 guard.session_expires_at()
             }
             Api::Personal => {
                 if !guard.has_personal() {
-                    return Err(Error::InvalidInput("these tokens hold no Personal API key".into()));
+                    return Err(Error::InvalidInput(
+                        "these tokens hold no Personal API key".into(),
+                    ));
                 }
-                if guard.personal.as_ref().is_some_and(|p| p.access_token.is_none()) { Some(0) } else { guard.personal_expires_at() }
+                if guard
+                    .personal
+                    .as_ref()
+                    .is_some_and(|p| p.access_token.is_none())
+                {
+                    Some(0)
+                } else {
+                    guard.personal_expires_at()
+                }
             }
         };
         if let Some(exp) = exp
@@ -195,14 +223,23 @@ impl Client {
         let hosts = self.auth.hosts();
         match api {
             Api::Personal => {
-                let token = t.personal.as_ref().and_then(|p| p.access_token.clone()).unwrap_or_default();
-                let headers = vec![("Authorization".into(), format!("Bearer {token}")), ("Accept".into(), "application/json".into())];
+                let token = t
+                    .personal
+                    .as_ref()
+                    .and_then(|p| p.access_token.clone())
+                    .unwrap_or_default();
+                let headers = vec![
+                    ("Authorization".into(), format!("Bearer {token}")),
+                    ("Accept".into(), "application/json".into()),
+                ];
                 (hosts.personal_api.clone(), headers, token)
             }
             Api::Connect | Api::Ghs => {
                 if let Some(di) = t.di_token.as_deref() {
-                    let mut headers: Vec<(String, String)> =
-                        native_headers().iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
+                    let mut headers: Vec<(String, String)> = native_headers()
+                        .iter()
+                        .map(|(k, v)| (k.to_string(), v.to_string()))
+                        .collect();
                     headers.push(("Authorization".into(), format!("Bearer {di}")));
                     headers.push(("Accept".into(), "application/json".into()));
                     (hosts.connectapi.clone(), headers, di.to_string())
@@ -248,8 +285,15 @@ impl Client {
     }
 
     fn backoff(&self, attempt: u32) -> Duration {
-        let exp = self.config.backoff_base.saturating_mul(1u32 << attempt.min(16));
-        let jitter = if self.config.backoff_base.is_zero() { Duration::ZERO } else { Duration::from_millis(fastrand::u64(0..1000)) };
+        let exp = self
+            .config
+            .backoff_base
+            .saturating_mul(1u32 << attempt.min(16));
+        let jitter = if self.config.backoff_base.is_zero() {
+            Duration::ZERO
+        } else {
+            Duration::from_millis(fastrand::u64(0..1000))
+        };
         (exp + jitter).min(self.config.max_retry_wait)
     }
 
@@ -274,14 +318,17 @@ impl Client {
         let mut network_errors = 0u32;
 
         loop {
-            let mut url = Url::parse(&format!("{base}{path}")).map_err(|e| Error::InvalidInput(format!("bad URL path: {e}")))?;
+            let mut url = Url::parse(&format!("{base}{path}"))
+                .map_err(|e| Error::InvalidInput(format!("bad URL path: {e}")))?;
             if !query.is_empty() {
                 let mut q = url.query_pairs_mut();
                 for (k, v) in query {
                     q.append_pair(k, v);
                 }
             }
-            let mut req = HttpRequest::new(method, url).headers(auth_headers.clone()).timeout(self.config.timeout);
+            let mut req = HttpRequest::new(method, url)
+                .headers(auth_headers.clone())
+                .timeout(self.config.timeout);
             if let Some(b) = body {
                 req = req.json(b);
             }
@@ -302,15 +349,21 @@ impl Client {
             match resp.status {
                 429 => {
                     if rate_limited >= self.config.max_rate_limit_retries {
-                        return Err(Error::RateLimited { retry_after: retry_after(&resp) });
+                        return Err(Error::RateLimited {
+                            retry_after: retry_after(&resp),
+                        });
                     }
-                    let wait = retry_after(&resp).unwrap_or_else(|| self.backoff(rate_limited)).min(self.config.max_retry_wait);
+                    let wait = retry_after(&resp)
+                        .unwrap_or_else(|| self.backoff(rate_limited))
+                        .min(self.config.max_retry_wait);
                     tokio::time::sleep(wait).await;
                     rate_limited += 1;
                 }
                 401 => {
                     if refreshed {
-                        return Err(Error::SessionDead(format!("HTTP 401 on {path} after a token refresh")));
+                        return Err(Error::SessionDead(format!(
+                            "HTTP 401 on {path} after a token refresh"
+                        )));
                     }
                     refreshed = true;
                     self.refresh_after_401(login, &used_token).await?;
@@ -329,13 +382,19 @@ impl Client {
                     return serde_json::from_slice(&resp.body)
                         .map_err(|e| Error::Decode(format!("{path}: answer is not JSON ({e})")));
                 }
-                s => return Err(Error::Http { status: s, body: error_message(&resp) }),
+                s => {
+                    return Err(Error::Http {
+                        status: s,
+                        body: error_message(&resp),
+                    });
+                }
             }
         }
     }
 
     pub(crate) async fn get(&self, path: &str, query: &[(&str, String)]) -> Result<Value> {
-        self.request(Api::Connect, Method::Get, path, query, None).await
+        self.request(Api::Connect, Method::Get, path, query, None)
+            .await
     }
 }
 
@@ -346,7 +405,10 @@ fn error_message(resp: &HttpResponse) -> String {
             .get("message")
             .and_then(Value::as_str)
             .or_else(|| v.get("content").and_then(Value::as_str))
-            .or_else(|| v.pointer("/detailedImportResult/failures/0/messages/0").and_then(Value::as_str));
+            .or_else(|| {
+                v.pointer("/detailedImportResult/failures/0/messages/0")
+                    .and_then(Value::as_str)
+            });
         if let Some(m) = msg {
             return redact_preview(m);
         }

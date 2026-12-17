@@ -432,3 +432,242 @@ async fn ride_sync_stores_laps_and_zones_for_the_lap_check() {
     assert_eq!(r.avg_hr, Some(123));
     assert_eq!(w.zones.len(), 5);
 }
+
+/// The fake Garmin's ECG service: the list, one detail per recording and the account devices.
+async fn mount_ecg(server: &MockServer) {
+    get(server, "/ghs/ecg/v1/ecg/list", ok(fixture("ecg_list.json"))).await;
+    get(
+        server,
+        "/ghs/ecg/v1/ecg/00000000-0000-4000-8000-000000000001",
+        ok(fixture("ecg_detail.json")),
+    )
+    .await;
+    let mut second = fixture("ecg_detail.json");
+    second["summary"] = fixture("ecg_list.json")["content"][1].clone();
+    second["reading"]["samples"] = json!([1.0, 2.0, 3.0]);
+    get(
+        server,
+        "/ghs/ecg/v1/ecg/00000000-0000-4000-8000-000000000002",
+        ok(second),
+    )
+    .await;
+    get(
+        server,
+        "/device-service/deviceregistration/devices",
+        ok(fixture("ecg_devices.json")),
+    )
+    .await;
+}
+
+async fn ecg_requests(server: &MockServer) -> usize {
+    server
+        .received_requests()
+        .await
+        .unwrap()
+        .iter()
+        .filter(|r| r.url.path().starts_with("/ghs/ecg/v1/ecg/0"))
+        .count()
+}
+
+#[tokio::test]
+async fn ecg_sync_stores_waveforms_with_mapped_labels_and_is_idempotent() {
+    let server = MockServer::start().await;
+    mount_garmin(&server).await;
+    mount_ecg(&server).await;
+    let c = client(&server, login_tokens());
+    let store = Mutex::new(Store::open_in_memory().unwrap());
+
+    let counts = SyncEngine::new(today())
+        .run(&c, &store, Mode::Incremental)
+        .await
+        .unwrap();
+    assert_eq!((counts.ecgs, counts.ecg_waveforms), (2, 2));
+    assert_eq!(
+        counts.skipped.len(),
+        1,
+        "only the strength session: {:?}",
+        counts.skipped
+    );
+
+    {
+        let s = store.lock().unwrap();
+        let list = s.ecg_list(10).unwrap();
+        assert_eq!(list.len(), 2);
+        assert_eq!(list[0].recorded_local, "2026-12-17T13:15:03");
+        assert_eq!(list[0].source, "garmin");
+        assert_eq!(list[0].classification, "Sinus Rhythm");
+        assert_eq!(list[0].device.as_deref(), Some("fenix 9 Pro - 51 mm"));
+        assert!(list.iter().all(|e| e.has_waveform));
+        let e = s.ecg("garmin", "2026-12-16T13:15:03").unwrap().unwrap();
+        assert_eq!(
+            (
+                e.classification.as_str(),
+                e.raw_classification.as_deref(),
+                e.avg_hr
+            ),
+            ("Atrial Fibrillation", Some("AFIB"), Some(112.0))
+        );
+        let w = s
+            .ecg_waveform("garmin", "2026-12-17T13:15:03")
+            .unwrap()
+            .unwrap();
+        assert_eq!(w.samples.len(), 16);
+        assert_eq!(
+            (w.sample_rate_hz, w.lead.as_str(), w.unit.as_str()),
+            (128.0, "Lead I", "mV")
+        );
+        assert_eq!(w.samples[9], 1.59);
+    }
+    assert_eq!(ecg_requests(&server).await, 2);
+
+    // A second run asks for the list but not for recordings that already have samples.
+    let again = SyncEngine::new(today())
+        .run(&c, &store, Mode::Incremental)
+        .await
+        .unwrap();
+    assert_eq!((again.ecgs, again.ecg_waveforms), (0, 0));
+    assert_eq!(ecg_requests(&server).await, 2);
+    assert_eq!(store.lock().unwrap().ecg_list(10).unwrap().len(), 2);
+}
+
+#[tokio::test]
+async fn ecg_sync_keeps_an_apple_recording_made_in_the_same_second() {
+    let server = MockServer::start().await;
+    mount_garmin(&server).await;
+    mount_ecg(&server).await;
+    let c = client(&server, login_tokens());
+    let store = Mutex::new(Store::open_in_memory().unwrap());
+    store
+        .lock()
+        .unwrap()
+        .upsert_ecg(&store::Ecg {
+            recorded_local: "2026-12-17T13:15:03".into(),
+            classification: "Atrial Fibrillation".into(),
+            raw_classification: None,
+            avg_hr: None,
+            source: "apple".into(),
+            device: Some("Watch".into()),
+        })
+        .unwrap();
+
+    SyncEngine::new(today())
+        .run(&c, &store, Mode::Incremental)
+        .await
+        .unwrap();
+
+    let s = store.lock().unwrap();
+    let apple = s.ecg("apple", "2026-12-17T13:15:03").unwrap().unwrap();
+    assert_eq!(apple.classification, "Atrial Fibrillation");
+    assert_eq!(apple.device.as_deref(), Some("Watch"));
+    assert!(!s.has_ecg_waveform("apple", "2026-12-17T13:15:03").unwrap());
+    assert!(s.has_ecg_waveform("garmin", "2026-12-17T13:15:03").unwrap());
+    assert_eq!(s.ecg_list(10).unwrap().len(), 3);
+}
+
+#[tokio::test]
+async fn ecg_without_two_step_verification_is_skipped_not_fatal() {
+    let server = MockServer::start().await;
+    mount_garmin(&server).await;
+    get(
+        &server,
+        "/ghs/ecg/v1/ecg/list",
+        ResponseTemplate::new(400).set_body_json(json!({
+            "errorType": "mfa_required",
+            "errorMessage": "Requested failed with GhsJwtVerificationException"
+        })),
+    )
+    .await;
+    let c = client(&server, login_tokens());
+    let store = Mutex::new(Store::open_in_memory().unwrap());
+
+    let counts = SyncEngine::new(today())
+        .run(&c, &store, Mode::Incremental)
+        .await
+        .unwrap();
+    assert_eq!(counts.ecgs, 0);
+    assert_eq!(counts.activities, 2, "the rest of the sync still ran");
+    assert!(
+        counts
+            .skipped
+            .iter()
+            .any(|s| s.starts_with("ecg list: Garmin wants two-step")),
+        "{:?}",
+        counts.skipped
+    );
+}
+
+#[tokio::test]
+async fn account_without_the_ecg_feature_syncs_without_noise() {
+    let server = MockServer::start().await;
+    mount_garmin(&server).await;
+    // No ECG routes: the fake answers 404 like Garmin does for accounts without the feature.
+    let c = client(&server, login_tokens());
+    let store = Mutex::new(Store::open_in_memory().unwrap());
+    let counts = SyncEngine::new(today())
+        .run(&c, &store, Mode::Incremental)
+        .await
+        .unwrap();
+    assert_eq!(counts.ecgs, 0);
+    assert!(
+        counts.skipped.iter().all(|s| !s.contains("ecg")),
+        "{:?}",
+        counts.skipped
+    );
+}
+
+#[tokio::test]
+async fn full_ecg_page_continues_from_the_oldest_day() {
+    let server = MockServer::start().await;
+    mount_garmin(&server).await;
+    // 20 recordings on 2026-12-01..20 fill a page; the next request must end on the oldest day.
+    let page: Vec<Value> = (1..=20)
+        .map(|d| {
+            let mut e = fixture("ecg_list.json")["content"][0].clone();
+            e["detailId"] = json!(format!("00000000-0000-4000-8000-0000000001{d:02}"));
+            e["startTimeLocal"] = json!(format!("2026-11-{d:02}T08:00:00.0"));
+            e
+        })
+        .collect();
+    let first_page = json!({"content": page, "transformErrors": []});
+    Mock::given(method("GET"))
+        .and(path("/ghs/ecg/v1/ecg/list"))
+        .and(wiremock::matchers::query_param("lastDay", "2026-11-22"))
+        .respond_with(ok(first_page))
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/ghs/ecg/v1/ecg/list"))
+        .and(wiremock::matchers::query_param("lastDay", "2026-11-01"))
+        .respond_with(ok(json!({"content": [], "transformErrors": []})))
+        .mount(&server)
+        .await;
+    get_re(
+        &server,
+        r"^/ghs/ecg/v1/ecg/0",
+        ok(fixture("ecg_detail.json")),
+    )
+    .await;
+    let c = client(&server, login_tokens());
+    let store = Mutex::new(Store::open_in_memory().unwrap());
+    let counts = SyncEngine::with_config(
+        today(),
+        sync::SyncConfig {
+            incremental_ecg_days: 60,
+            ..sync::SyncConfig::default()
+        },
+    )
+    .run(&c, &store, Mode::Incremental)
+    .await
+    .unwrap();
+    // The detail fake answers the same recording for every id, so the header it carries
+    // (2026-12-17) wins: 20 requests, one stored row. The point here is the paging.
+    let lists = server
+        .received_requests()
+        .await
+        .unwrap()
+        .iter()
+        .filter(|r| r.url.path() == "/ghs/ecg/v1/ecg/list")
+        .count();
+    assert_eq!(lists, 2);
+    assert!(counts.ecgs >= 1);
+}

@@ -889,3 +889,99 @@ fn ai_reviews_history_and_clear() {
     assert!(s.ai_reviews().unwrap().is_empty());
     assert!(s.ai_threads().unwrap().is_empty());
 }
+
+fn garmin_ecg(t: &str) -> Ecg {
+    Ecg {
+        source: "garmin".into(),
+        raw_classification: Some("SINUS_NORMAL".into()),
+        device: Some("fenix 9 Pro - 51 mm".into()),
+        ..ecg_row(t, "Sinus Rhythm")
+    }
+}
+
+#[test]
+fn a_garmin_resync_updates_in_place_and_keeps_its_waveform() {
+    let s = mem();
+    let t = "2026-12-17T13:15:03";
+    let w = EcgWaveform {
+        source: "garmin".into(),
+        sample_rate_hz: 128.0,
+        unit: "mV".into(),
+        ..waveform(t, vec![0.1, 0.2])
+    };
+    assert!(!s.has_ecg_waveform("garmin", t).unwrap());
+    s.upsert_ecg_recording(&garmin_ecg(t), Some(&w)).unwrap();
+    assert!(s.has_ecg_waveform("garmin", t).unwrap());
+    // The same recording synced again, header only: one row, label refreshed, samples kept.
+    let relabelled = Ecg {
+        classification: "Inconclusive".into(),
+        raw_classification: Some("INCONCLUSIVE".into()),
+        ..garmin_ecg(t)
+    };
+    s.upsert_ecg_recording(&relabelled, None).unwrap();
+    assert_eq!(s.ecg_list(10).unwrap().len(), 1);
+    let e = s.ecg("garmin", t).unwrap().unwrap();
+    assert_eq!(
+        (e.classification.as_str(), e.raw_classification.as_deref()),
+        ("Inconclusive", Some("INCONCLUSIVE"))
+    );
+    assert_eq!(s.ecg_waveform("garmin", t).unwrap().unwrap(), w);
+}
+
+#[test]
+fn apple_and_garmin_recordings_of_the_same_second_never_collide() {
+    let s = mem();
+    let t = "2026-12-17T13:15:03";
+    let apple_w = waveform(t, vec![1.0, 2.0, 3.0]);
+    let garmin_w = EcgWaveform {
+        source: "garmin".into(),
+        sample_rate_hz: 128.0,
+        unit: "mV".into(),
+        ..waveform(t, vec![9.0])
+    };
+    s.upsert_ecg_recording(&ecg_row(t, "Atrial Fibrillation"), Some(&apple_w))
+        .unwrap();
+    s.upsert_ecg_recording(&garmin_ecg(t), Some(&garmin_w))
+        .unwrap();
+
+    let list = s.ecg_list(10).unwrap();
+    let got: Vec<_> = list
+        .iter()
+        .map(|e| (e.source.as_str(), e.classification.as_str(), e.has_waveform))
+        .collect();
+    assert_eq!(
+        got,
+        [
+            ("apple", "Atrial Fibrillation", true),
+            ("garmin", "Sinus Rhythm", true)
+        ]
+    );
+    assert_eq!(s.ecg_waveform("apple", t).unwrap().unwrap(), apple_w);
+    assert_eq!(s.ecg_waveform("garmin", t).unwrap().unwrap(), garmin_w);
+    assert_eq!(s.ecg_range("2026-12-17", "2026-12-17").unwrap().len(), 2);
+
+    // A waveform needs its own source's recording.
+    assert!(
+        s.upsert_ecg_waveform(&EcgWaveform {
+            source: "garmin".into(),
+            ..waveform("2026-01-01T00:00:00", vec![1.0])
+        })
+        .is_err()
+    );
+}
+
+#[test]
+fn latest_ecg_is_the_newest_of_either_source() {
+    let s = mem();
+    s.upsert_ecg(&ecg_row("2026-12-16T08:00:00", "Sinus Rhythm"))
+        .unwrap();
+    s.upsert_ecg(&garmin_ecg("2026-12-17T13:15:03")).unwrap();
+    let e = s.latest_ecg().unwrap().unwrap();
+    assert_eq!(
+        (e.source.as_str(), e.recorded_local.as_str()),
+        ("garmin", "2026-12-17T13:15:03")
+    );
+    s.upsert_ecg(&ecg_row("2026-12-18T07:00:00", "Atrial Fibrillation"))
+        .unwrap();
+    assert_eq!(s.latest_ecg().unwrap().unwrap().source, "apple");
+}

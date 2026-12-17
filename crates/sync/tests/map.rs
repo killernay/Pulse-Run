@@ -73,7 +73,10 @@ fn readiness_takes_the_latest_entry_and_converts_recovery_minutes() {
 fn vo2max_prefers_the_precise_value_and_skips_empty_days() {
     let rows = map::vo2max(&fixture("max_metrics.json"));
     assert_eq!(rows.len(), 1);
-    assert_eq!((rows[0].metric.as_str(), rows[0].day.as_str(), rows[0].value), ("vo2max", "2026-11-22", 41.4));
+    assert_eq!(
+        (rows[0].metric.as_str(), rows[0].day.as_str(), rows[0].value),
+        ("vo2max", "2026-11-22", 41.4)
+    );
     assert!(map::vo2max(&serde_json::json!([])).is_empty());
     assert!(map::vo2max(&serde_json::json!([{"generic": {"calendarDate": "2026-11-22", "vo2MaxPreciseValue": null}}])).is_empty());
 }
@@ -213,7 +216,10 @@ fn cycling_activity_and_laps_map() {
     assert_eq!(a.sport_raw, "road_biking");
     assert_eq!((a.avg_hr, a.max_hr), (Some(121.0), Some(134.0)));
     assert_eq!((a.duration_s, a.distance_m), (Some(2700.0), Some(16500.0)));
-    assert_eq!(a.avg_cadence, None, "cycling cadence is not a running cadence");
+    assert_eq!(
+        a.avg_cadence, None,
+        "cycling cadence is not a running cadence"
+    );
 
     let laps = map::laps(&fixture("splits_ride.json"));
     assert_eq!(laps.len(), 4);
@@ -271,4 +277,91 @@ fn time_helpers() {
         map::garmin_activity_id("apple:2026-11-21 06:00:00 +0700"),
         None
     );
+}
+
+#[test]
+fn ecg_summary_maps_the_list_row() {
+    let list = fixture("ecg_list.json");
+    let rows: Vec<_> = list["content"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| map::ecg_summary(r).unwrap())
+        .collect();
+    assert_eq!(rows[0].id, "00000000-0000-4000-8000-000000000001");
+    let e = &rows[0].ecg;
+    assert_eq!(e.recorded_local, "2026-12-17T13:15:03");
+    assert_eq!(
+        (e.classification.as_str(), e.raw_classification.as_deref()),
+        ("Sinus Rhythm", Some("SINUS_NORMAL"))
+    );
+    assert_eq!((e.source.as_str(), e.avg_hr), ("garmin", Some(69.0)));
+    // Garmin sends an empty productName; the device is looked up by part number.
+    assert_eq!(e.device, None);
+    assert_eq!(rows[0].part_number.as_deref(), Some("006-B4954-00"));
+    assert_eq!(rows[1].ecg.classification, "Atrial Fibrillation");
+    assert_eq!(rows[1].ecg.avg_hr, Some(112.0));
+}
+
+#[test]
+fn ecg_summary_falls_back_to_utc_start_plus_offset() {
+    let mut row = fixture("ecg_list.json")["content"][0].clone();
+    row.as_object_mut().unwrap().remove("startTimeLocal");
+    assert_eq!(
+        map::ecg_summary(&row).unwrap().ecg.recorded_local,
+        "2026-12-17T13:15:03"
+    );
+    row.as_object_mut().unwrap().remove("detailId");
+    assert!(map::ecg_summary(&row).is_none());
+    assert!(map::ecg_summary(&Value::Null).is_none());
+}
+
+#[test]
+fn ecg_classification_uses_the_apple_labels_and_titles_the_rest() {
+    for (raw, label) in [
+        ("SINUS_NORMAL", "Sinus Rhythm"),
+        ("SINUS_RHYTHM", "Sinus Rhythm"),
+        ("AFIB", "Atrial Fibrillation"),
+        ("ATRIAL_FIBRILLATION", "Atrial Fibrillation"),
+        ("INCONCLUSIVE", "Inconclusive"),
+        ("POOR_RECORDING", "Poor Recording"),
+        ("HIGH_HEART_RATE", "High Heart Rate"),
+    ] {
+        assert_eq!(map::ecg_classification(raw), label, "{raw}");
+    }
+}
+
+#[test]
+fn ecg_waveform_maps_reading_and_refuses_unusable_traces() {
+    let detail = fixture("ecg_detail.json");
+    let w = map::ecg_waveform(&detail, "2026-12-17T13:15:03").unwrap();
+    assert_eq!(w.source, "garmin");
+    assert_eq!(w.recorded_local, "2026-12-17T13:15:03");
+    assert_eq!(
+        (w.lead.as_str(), w.unit.as_str(), w.sample_rate_hz),
+        ("Lead I", "mV", 128.0)
+    );
+    assert_eq!(w.samples.len(), 16);
+    assert_eq!(w.samples[10], 2.7);
+
+    let mut broken = detail.clone();
+    broken["reading"]["samples"] = serde_json::json!([0.1, "x", 0.2]);
+    assert!(map::ecg_waveform(&broken, "t").is_none());
+    broken["reading"]["samples"] = serde_json::json!([]);
+    assert!(map::ecg_waveform(&broken, "t").is_none());
+    let mut no_rate = detail.clone();
+    no_rate["reading"]["sampleRate"] = serde_json::json!(0);
+    assert!(map::ecg_waveform(&no_rate, "t").is_none());
+    assert!(map::ecg_waveform(&serde_json::json!({"summary": {}}), "t").is_none());
+}
+
+#[test]
+fn device_name_matches_by_part_number() {
+    let devices = fixture("ecg_devices.json");
+    assert_eq!(
+        map::device_name(&devices, "006-B4954-00").as_deref(),
+        Some("fenix 9 Pro - 51 mm")
+    );
+    assert_eq!(map::device_name(&devices, "006-B0000-00"), None);
+    assert_eq!(map::device_name(&Value::Null, "x"), None);
 }

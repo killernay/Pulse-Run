@@ -67,9 +67,12 @@ pub async fn ecg_waveform(
     recorded_at: String,
 ) -> CmdResult<EcgWaveformView> {
     blocking(state.inner(), move |s| {
-        let found = s.ecg(&recorded_at)?.zip(s.ecg_waveform(&recorded_at)?);
-        let (ecg, w) = found
-            .ok_or_else(|| CmdError::not_found(format!("no ECG waveform at {recorded_at}")))?;
+        let found = s
+            .ecg(&source, &recorded_at)?
+            .zip(s.ecg_waveform(&source, &recorded_at)?);
+        let (ecg, w) = found.ok_or_else(|| {
+            CmdError::not_found(format!("no {source} ECG waveform at {recorded_at}"))
+        })?;
         Ok(EcgWaveformView {
             source: ecg.source,
             recorded_at: ecg.recorded_local,

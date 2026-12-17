@@ -285,7 +285,11 @@ mod tests {
         };
         s.upsert_ecg_recording(&e, Some(&w)).unwrap();
         s.conn.execute("DELETE FROM ecg", []).unwrap();
-        assert!(s.ecg_waveform(&e.recorded_local).unwrap().is_none());
+        assert!(
+            s.ecg_waveform("apple", &e.recorded_local)
+                .unwrap()
+                .is_none()
+        );
         let n: i64 = s
             .conn
             .query_row("SELECT COUNT(*) FROM ecg_waveform", [], |r| r.get(0))

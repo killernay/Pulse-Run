@@ -413,7 +413,10 @@ fn import_stores_waveforms_and_replaces_them_on_reimport() {
     std::fs::write(&csv, ECG_CSV).unwrap();
     let s = Store::open_in_memory().unwrap();
     import_export(&s, dir.path()).unwrap();
-    let w = s.ecg_waveform("2026-11-19T08:00:00").unwrap().unwrap();
+    let w = s
+        .ecg_waveform("apple", "2026-11-19T08:00:00")
+        .unwrap()
+        .unwrap();
     assert_eq!(w.samples, [-12.345f32, -13.0]);
     assert_eq!(s.ecg_list(10).unwrap().len(), 1);
     assert!(s.ecg_list(10).unwrap()[0].has_waveform);
@@ -421,6 +424,9 @@ fn import_stores_waveforms_and_replaces_them_on_reimport() {
     // A corrected export replaces the samples.
     std::fs::write(&csv, ECG_CSV.replace("-13.0\n", "-13.0\n4.5\n")).unwrap();
     import_export(&s, dir.path()).unwrap();
-    let w = s.ecg_waveform("2026-11-19T08:00:00").unwrap().unwrap();
+    let w = s
+        .ecg_waveform("apple", "2026-11-19T08:00:00")
+        .unwrap()
+        .unwrap();
     assert_eq!(w.samples, [-12.345f32, -13.0, 4.5]);
 }

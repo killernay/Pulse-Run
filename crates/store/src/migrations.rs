@@ -200,5 +200,20 @@ mod tests {
             [],
         )
         .unwrap();
+        run(&mut conn).unwrap();
+        let (source, hr, raw): (String, f64, Option<String>) = conn
+            .query_row(
+                "SELECT source, avg_hr, raw_classification FROM ecg",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .unwrap();
+        assert_eq!((source.as_str(), hr, raw), ("apple", 71.0, None));
+        let w: (String, Vec<u8>) = conn
+            .query_row("SELECT source, samples FROM ecg_waveform", [], |r| {
+                Ok((r.get(0)?, r.get(1)?))
+            })
+            .unwrap();
+        assert_eq!(w, ("apple".into(), vec![0, 0, 0x80, 0x3f]));
     }
 }

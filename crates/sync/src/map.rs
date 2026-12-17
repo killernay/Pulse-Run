@@ -357,3 +357,109 @@ pub fn hr_zones(v: &Value) -> Vec<HrZone> {
     out.dedup_by_key(|z| z.zone);
     out
 }
+
+/// One recording of the Garmin ECG list (`/ghs/ecg/v1/ecg/list` → `content[]`, or the
+/// `summary` of `/ghs/ecg/v1/ecg/{id}`), ready to store.
+#[derive(Debug, Clone, PartialEq)]
+pub struct EcgSummary {
+    /// Garmin's `detailId`, the id of the detail request.
+    pub id: String,
+    /// The recording as a store row; `device` is Garmin's `productName` when it has one.
+    pub ecg: Ecg,
+    /// `deviceInfo.partNumber`, to look the device name up in the account's devices.
+    pub part_number: Option<String>,
+}
+
+/// Garmin's `rhythmClassification` in the labels the app already uses for Apple recordings
+/// (`Sinus Rhythm`, `Atrial Fibrillation`, `Inconclusive`). A value this does not know becomes
+/// Title Case words (`POOR_RECORDING` → `Poor Recording`); the raw value is kept separately.
+pub fn ecg_classification(raw: &str) -> String {
+    let key: String = raw
+        .chars()
+        .filter(char::is_ascii_alphanumeric)
+        .collect::<String>()
+        .to_ascii_lowercase();
+    if key.contains("sinus") {
+        "Sinus Rhythm".into()
+    } else if key.contains("afib") || key.contains("atrialfib") || key == "af" {
+        "Atrial Fibrillation".into()
+    } else if key.contains("inconclusive") {
+        "Inconclusive".into()
+    } else {
+        raw.split(['_', ' ', '-'])
+            .filter(|w| !w.is_empty())
+            .map(|w| {
+                let mut c = w.chars();
+                c.next().map_or(String::new(), |f| {
+                    f.to_uppercase().collect::<String>() + &c.as_str().to_lowercase()
+                })
+            })
+            .collect::<Vec<_>>()
+            .join(" ")
+    }
+}
+
+/// An ECG summary. The key is the recording's local start (`startTimeLocal`, else the UTC
+/// start shifted by `timeZoneOffsetInSeconds`), the same format Apple recordings use. `None`
+/// without an id or a start time.
+pub fn ecg_summary(v: &Value) -> Option<EcgSummary> {
+    let id = text(v, "detailId")?.to_owned();
+    let recorded_local = text(v, "startTimeLocal").and_then(naive_iso).or_else(|| {
+        let start = num(v, "startTime")? as i64;
+        let offset = num(v, "timeZoneOffsetInSeconds").unwrap_or(0.0) as i64;
+        DateTime::from_timestamp_millis((start + offset * 1000).max(0))
+            .map(|t| t.format("%Y-%m-%dT%H:%M:%S").to_string())
+    })?;
+    let raw = text(v, "rhythmClassification");
+    Some(EcgSummary {
+        id,
+        ecg: Ecg {
+            recorded_local,
+            classification: raw.map(ecg_classification).unwrap_or_default(),
+            raw_classification: raw.map(str::to_owned),
+            avg_hr: num(v, "heartRateAverage").filter(|h| *h > 0.0),
+            source: GARMIN.into(),
+            device: text(v, "/deviceInfo/productName").map(str::to_owned),
+        },
+        part_number: text(v, "/deviceInfo/partNumber").map(str::to_owned),
+    })
+}
+
+/// The name of the account device with `part_number`, from `/device-service/deviceregistration/devices`.
+pub fn device_name(devices: &Value, part_number: &str) -> Option<String> {
+    devices
+        .as_array()?
+        .iter()
+        .find(|d| text(d, "partNumber") == Some(part_number))
+        .and_then(|d| text(d, "productDisplayName").or_else(|| text(d, "displayName")))
+        .map(str::to_owned)
+}
+
+/// Lead and unit Garmin does not send: the ECG app records Lead I, and its samples are in
+/// millivolts (peaks of 1–3 are an R wave).
+const ECG_UNIT: &str = "mV";
+
+/// The waveform of an ECG detail (`reading`): the downsampled trace (`sampleRate`, 128 Hz on
+/// the fenix 9; the 512 Hz `rawSampleRate` is not sent). `None` without samples or a usable
+/// rate, or when any sample is not a finite number (a half-readable trace is not stored).
+pub fn ecg_waveform(detail: &Value, recorded_local: &str) -> Option<EcgWaveform> {
+    let reading = detail.get("reading")?;
+    let rate = num(reading, "sampleRate").filter(|r| *r > 0.0)?;
+    let samples: Vec<f32> = reading
+        .get("samples")?
+        .as_array()?
+        .iter()
+        .map(|s| s.as_f64().filter(|f| f.is_finite()).map(|f| f as f32))
+        .collect::<Option<_>>()?;
+    if samples.is_empty() {
+        return None;
+    }
+    Some(EcgWaveform {
+        source: GARMIN.into(),
+        recorded_local: recorded_local.into(),
+        lead: text(reading, "leadType").unwrap_or("Lead I").into(),
+        sample_rate_hz: rate,
+        unit: ECG_UNIT.into(),
+        samples,
+    })
+}

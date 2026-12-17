@@ -5,6 +5,7 @@ use std::sync::Mutex;
 
 use chrono::{Days, NaiveDate, Utc};
 use garmin::Client;
+use pulse_core::source::GARMIN;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use store::{MetricDaily, NewSyncLog, SleepNight, SleepStage, Store};

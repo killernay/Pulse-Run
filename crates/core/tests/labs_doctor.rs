@@ -348,11 +348,35 @@ fn doctor_report_counts_ride_minutes_and_checks_rides_against_the_ride_cap() {
     .unwrap();
     for a in [
         // Garmin ride over the ride stop (140) but under the running one (150).
-        act("garmin:10", "garmin", ActivityKind::Cycling, "2026-11-20T07:00:00", 2700.0, None, 145.0),
+        act(
+            "garmin:10",
+            "garmin",
+            ActivityKind::Cycling,
+            "2026-11-20T07:00:00",
+            2700.0,
+            None,
+            145.0,
+        ),
         // Apple Health ride: counted in minutes, under the ride stop.
-        act("apple:11", "apple", ActivityKind::Cycling, "2026-11-22T17:00:00", 1800.0, None, 132.0),
+        act(
+            "apple:11",
+            "apple",
+            ActivityKind::Cycling,
+            "2026-11-22T17:00:00",
+            1800.0,
+            None,
+            132.0,
+        ),
         // Run at 145: under the running stop, not flagged.
-        act("garmin:12", "garmin", ActivityKind::Running, "2026-11-24T06:00:00", 2160.0, Some(160.0), 145.0),
+        act(
+            "garmin:12",
+            "garmin",
+            ActivityKind::Running,
+            "2026-11-24T06:00:00",
+            2160.0,
+            Some(160.0),
+            145.0,
+        ),
     ] {
         s.upsert_activity(&a).unwrap();
     }
@@ -360,13 +384,25 @@ fn doctor_report_counts_ride_minutes_and_checks_rides_against_the_ride_cap() {
     let kinds: Vec<&str> = r.sessions.iter().map(|x| x.kind.as_str()).collect();
     assert_eq!(kinds, ["ride", "ride", "run"]);
     assert_eq!(
-        (r.totals.run_min, r.totals.walk_min, r.totals.ride_min, r.totals.other_min),
+        (
+            r.totals.run_min,
+            r.totals.walk_min,
+            r.totals.ride_min,
+            r.totals.other_min
+        ),
         (36, 0, 75, 0)
     );
     assert_eq!(r.weeks.iter().map(|w| w.ride_min).sum::<i64>(), 75);
     let texts: Vec<&str> = r.findings.iter().map(|f| f.text.as_str()).collect();
-    assert!(texts[0].contains("Run 36 min, walk 0 min, ride 75 min over 14 days."), "{}", texts[0]);
-    assert!(texts.iter().all(|t| !t.starts_with("Max HR above 150")), "{texts:?}");
+    assert!(
+        texts[0].contains("Run 36 min, walk 0 min, ride 75 min over 14 days."),
+        "{}",
+        texts[0]
+    );
+    assert!(
+        texts.iter().all(|t| !t.starts_with("Max HR above 150")),
+        "{texts:?}"
+    );
     assert!(texts.contains(
         &"Max HR above the ride stop alert 140 bpm during rides: 2026-11-20 (145 bpm, avg 118). \
           Possible AF with rapid ventricular response vs. optical artefact."
@@ -374,7 +410,14 @@ fn doctor_report_counts_ride_minutes_and_checks_rides_against_the_ride_cap() {
     assert_eq!(r.patient.ride_zones.as_ref().unwrap()["stop_alert"], 140);
 }
 
-fn row(key: &str, name: &str, value: f64, unit: &str, lo: Option<f64>, hi: Option<f64>) -> labs::ReviewedRow {
+fn row(
+    key: &str,
+    name: &str,
+    value: f64,
+    unit: &str,
+    lo: Option<f64>,
+    hi: Option<f64>,
+) -> labs::ReviewedRow {
     labs::ReviewedRow {
         key: key.into(),
         name: name.into(),
@@ -413,7 +456,10 @@ fn reviewed_rows_reach_the_doctor_report() {
     assert_eq!((counts.panels, counts.results), (1, 5));
 
     let sum = lab_summary(&s).unwrap().unwrap();
-    assert_eq!((sum.collected_on.as_str(), sum.source.as_str()), ("2026-11-16", "Check-up report"));
+    assert_eq!(
+        (sum.collected_on.as_str(), sum.source.as_str()),
+        ("2026-11-16", "Check-up report")
+    );
     let keys: Vec<&str> = sum.results.iter().map(|r| r.key.as_str()).collect();
     assert_eq!(keys, ["hb", "mcv", "creatinine", "tsh", "tsh_2"]);
 
@@ -422,7 +468,9 @@ fn reviewed_rows_reach_the_doctor_report() {
     assert_eq!(labs.results.len(), 5);
     let texts: Vec<&str> = r.findings.iter().map(|f| f.text.as_str()).collect();
     assert!(
-        texts.iter().any(|t| t.starts_with("Hb 11.6 g/dL (ref 13.4–16.2), MCV 70.4 fL")),
+        texts
+            .iter()
+            .any(|t| t.starts_with("Hb 11.6 g/dL (ref 13.4–16.2), MCV 70.4 fL")),
         "{texts:?}"
     );
 }
@@ -436,9 +484,16 @@ fn reviewed_rows_are_validated() {
         ("2026-11-16", " ", &ok[..]),
         ("2026-11-16", "x", &[][..]),
         ("2026-11-16", "x", &[row("", "", 1.0, "", None, None)][..]),
-        ("2026-11-16", "x", &[row("", "Hb", f64::NAN, "", None, None)][..]),
+        (
+            "2026-11-16",
+            "x",
+            &[row("", "Hb", f64::NAN, "", None, None)][..],
+        ),
     ] {
-        assert!(labs::import_reviewed(&s, date, source, rows).is_err(), "{date} {source:?}");
+        assert!(
+            labs::import_reviewed(&s, date, source, rows).is_err(),
+            "{date} {source:?}"
+        );
     }
     assert!(lab_summary(&s).unwrap().is_none());
 }
